@@ -1,0 +1,17 @@
+data/io.github.robland.Finlit.desktop.in.in
+data/io.github.robland.Finlit.metainfo.xml.in.in
+data/ui/window.ui
+data/ui/login.ui
+data/ui/library.ui
+data/ui/reader.ui
+data/ui/preferences.ui
+data/ui/help-overlay.ui
+src/application.py
+src/window.py
+src/preferences.py
+src/widgets/login_view.py
+src/widgets/library_view.py
+src/widgets/reader_view.py
+src/widgets/dictionary_popover.py
+src/widgets/book_card.py
+src/annotations/controller.py

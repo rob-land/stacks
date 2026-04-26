@@ -1,0 +1,86 @@
+/* Reader CSS injected into the WebKit view that displays book content. */
+
+:root {
+  --finlit-font-family: serif;
+  --finlit-font-size: 18px;
+  --finlit-line-height: 1.6;
+  --finlit-page-margin: 32px;
+  --finlit-bg: #fbf7ee;
+  --finlit-fg: #2c241b;
+  --finlit-accent: #b88746;
+  --finlit-highlight: rgba(255, 220, 102, 0.55);
+}
+
+body[data-theme="dark"] {
+  --finlit-bg: #1d1a17;
+  --finlit-fg: #e8dfd1;
+  --finlit-accent: #d4a256;
+  --finlit-highlight: rgba(212, 162, 86, 0.35);
+}
+
+body[data-theme="sepia"] {
+  --finlit-bg: #f4ecd8;
+  --finlit-fg: #4a3f2d;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--finlit-bg);
+  color: var(--finlit-fg);
+  font-family: var(--finlit-font-family);
+  font-size: var(--finlit-font-size);
+  line-height: var(--finlit-line-height);
+  scroll-behavior: smooth;
+  -webkit-user-select: text;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#content {
+  max-width: 38em;
+  margin: 0 auto;
+  padding: var(--finlit-page-margin);
+  word-wrap: break-word;
+  hyphens: auto;
+}
+
+#content img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 1em auto;
+}
+
+#content p {
+  margin: 0 0 1em 0;
+  text-align: justify;
+}
+
+#content h1, #content h2, #content h3, #content h4 {
+  font-family: var(--finlit-font-family);
+  color: var(--finlit-fg);
+  margin-top: 1.6em;
+}
+
+#content a {
+  color: var(--finlit-accent);
+  text-decoration: none;
+}
+
+mark.finlit-highlight {
+  background: var(--finlit-highlight);
+  color: inherit;
+  padding: 0 0.05em;
+  border-radius: 2px;
+}
+
+mark.finlit-highlight[data-color="yellow"] { background: rgba(255, 220, 102, 0.55); }
+mark.finlit-highlight[data-color="green"]  { background: rgba(120, 200, 130, 0.45); }
+mark.finlit-highlight[data-color="blue"]   { background: rgba(120, 170, 230, 0.45); }
+mark.finlit-highlight[data-color="pink"]   { background: rgba(230, 130, 180, 0.45); }
+
+mark.finlit-highlight[data-note="1"] {
+  border-bottom: 2px dotted var(--finlit-accent);
+}
+
+::selection { background: var(--finlit-highlight); color: inherit; }

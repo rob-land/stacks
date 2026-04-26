@@ -1,0 +1,46 @@
+#!@PYTHON@
+# -*- coding: utf-8 -*-
+
+import os
+import sys
+import signal
+import gettext
+import locale
+
+VERSION = '@VERSION@'
+PKGDATADIR = '@pkgdatadir@'
+MODULEDIR = '@moduledir@'
+LOCALEDIR = '@localedir@'
+APP_ID = '@app_id@'
+PROFILE = '@profile@'
+
+sys.path.insert(1, MODULEDIR)
+os.environ.setdefault('FINLIT_PKGDATADIR', PKGDATADIR)
+os.environ.setdefault('FINLIT_VERSION', VERSION)
+os.environ.setdefault('FINLIT_APP_ID', APP_ID)
+os.environ.setdefault('FINLIT_PROFILE', PROFILE)
+
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+try:
+    locale.bindtextdomain('finlit', LOCALEDIR)
+    locale.textdomain('finlit')
+except (AttributeError, locale.Error):
+    pass
+gettext.bindtextdomain('finlit', LOCALEDIR)
+gettext.textdomain('finlit')
+
+import gi  # noqa: E402
+gi.require_version('Gtk', '4.0')
+gi.require_version('Adw', '1')
+gi.require_version('WebKit', '6.0')
+gi.require_version('Soup', '3.0')
+
+from gi.repository import Gio  # noqa: E402
+
+resource = Gio.Resource.load(os.path.join(PKGDATADIR, APP_ID + '.gresource'))
+Gio.Resource._register(resource)
+
+from finlit import main  # noqa: E402
+
+sys.exit(main.main(VERSION))
