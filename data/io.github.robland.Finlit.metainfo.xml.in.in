@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@app-id@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Finlit</name>
+  <summary>Read books from your Jellyfin library</summary>
+  <description>
+    <p>
+      Finlit is an adaptive ebook reader for the GNOME desktop and Phosh-based
+      mobile devices. It connects to your Jellyfin server, downloads books for
+      offline reading, and synchronises reading progress, highlights, notes
+      and bookmarks back to the server.
+    </p>
+    <p>Features:</p>
+    <ul>
+      <li>Discover and connect to Jellyfin servers on your network</li>
+      <li>Browse your Jellyfin book library</li>
+      <li>Download books for offline reading</li>
+      <li>Sync reading progress across devices</li>
+      <li>Highlight passages and add notes</li>
+      <li>Place bookmarks anywhere in a book</li>
+      <li>Long-press a word to look up its definition</li>
+      <li>Adaptive interface that works on phones and desktops</li>
+      <li>Follow the system light/dark theme or pin one for the app</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">@app-id@.desktop</launchable>
+  <url type="homepage">https://github.com/rob-land/finlit</url>
+  <url type="bugtracker">https://github.com/rob-land/finlit/issues</url>
+  <url type="vcs-browser">https://github.com/rob-land/finlit</url>
+  <developer id="io.github.robland">
+    <name>The Finlit Contributors</name>
+  </developer>
+  <translation type="gettext">finlit</translation>
+  <content_rating type="oars-1.1" />
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <recommends>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </recommends>
+  <categories>
+    <category>Office</category>
+    <category>Viewer</category>
+    <category>Literature</category>
+  </categories>
+  <branding>
+    <color type="primary" scheme_preference="light">#f5e6c8</color>
+    <color type="primary" scheme_preference="dark">#3a2f24</color>
+  </branding>
+  <releases>
+    <release version="0.1.0" date="2026-04-26">
+      <description>
+        <p>Initial release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

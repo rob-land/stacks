@@ -1,0 +1,305 @@
+// Finlit reader runtime. Runs inside the WebKitWebView that displays book
+// content. Communicates with the GTK side through the
+// `window.webkit.messageHandlers.finlit.postMessage(...)` channel.
+(function () {
+  "use strict";
+
+  const send = (kind, payload) => {
+    try {
+      window.webkit.messageHandlers.finlit.postMessage(
+        JSON.stringify({ kind, payload: payload || {} })
+      );
+    } catch (e) {
+      console.error("finlit bridge error", e);
+    }
+  };
+
+  const state = {
+    chapterIndex: 0,
+    chapterCount: 1,
+    longPressTimer: null,
+    longPressWord: null,
+    pendingHighlights: [],
+    pendingBookmarks: [],
+    settings: { fontFamily: "serif", fontSize: 18, lineHeight: 1.6, pageMargin: 32 },
+  };
+
+  const root = () => document.documentElement;
+
+  function applySettings(s) {
+    Object.assign(state.settings, s);
+    const r = root();
+    r.style.setProperty("--finlit-font-family", state.settings.fontFamily);
+    r.style.setProperty("--finlit-font-size", state.settings.fontSize + "px");
+    r.style.setProperty("--finlit-line-height", String(state.settings.lineHeight));
+    r.style.setProperty("--finlit-page-margin", state.settings.pageMargin + "px");
+  }
+
+  function applyTheme(theme) {
+    document.body.dataset.theme = theme || "light";
+  }
+
+  // Build a path identifier for a node within the chapter so we can persist
+  // selections across reloads. We use a simple index path from #content.
+  function pathFor(node) {
+    const parts = [];
+    let cur = node;
+    const root = document.getElementById("content");
+    while (cur && cur !== root) {
+      const parent = cur.parentNode;
+      if (!parent) break;
+      const idx = Array.prototype.indexOf.call(parent.childNodes, cur);
+      parts.unshift(idx);
+      cur = parent;
+    }
+    return parts.join("/");
+  }
+
+  function nodeFor(path) {
+    const parts = path.split("/").filter((s) => s.length > 0).map(Number);
+    let cur = document.getElementById("content");
+    for (const idx of parts) {
+      if (!cur || !cur.childNodes[idx]) return null;
+      cur = cur.childNodes[idx];
+    }
+    return cur;
+  }
+
+  function describeRange(range) {
+    return {
+      startPath: pathFor(range.startContainer),
+      startOffset: range.startOffset,
+      endPath: pathFor(range.endContainer),
+      endOffset: range.endOffset,
+      text: range.toString(),
+      chapter: state.chapterIndex,
+    };
+  }
+
+  function rangeFromDescriptor(d) {
+    const start = nodeFor(d.startPath);
+    const end = nodeFor(d.endPath);
+    if (!start || !end) return null;
+    const r = document.createRange();
+    try {
+      r.setStart(start, Math.min(d.startOffset, (start.length || 0)));
+      r.setEnd(end, Math.min(d.endOffset, (end.length || 0)));
+    } catch (e) {
+      return null;
+    }
+    return r;
+  }
+
+  function paintHighlight(descriptor) {
+    const range = rangeFromDescriptor(descriptor);
+    if (!range) return;
+    const span = document.createElement("mark");
+    span.className = "finlit-highlight";
+    span.dataset.id = descriptor.id || "";
+    if (descriptor.color) span.dataset.color = descriptor.color;
+    if (descriptor.note) span.dataset.note = "1";
+    try {
+      range.surroundContents(span);
+    } catch (e) {
+      // surroundContents fails across element boundaries; fall back to
+      // manual extraction.
+      const frag = range.extractContents();
+      span.appendChild(frag);
+      range.insertNode(span);
+    }
+  }
+
+  function getSelectionRect() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+    const r = sel.getRangeAt(0).getBoundingClientRect();
+    return { x: r.left, y: r.top, width: r.width, height: r.height };
+  }
+
+  function reportSelection() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      send("selection-cleared");
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const desc = describeRange(range);
+    send("selection-changed", { ...desc, rect: getSelectionRect() });
+  }
+
+  document.addEventListener("selectionchange", () => {
+    // Debounce a tick so the selection settles.
+    clearTimeout(state.selTimer);
+    state.selTimer = setTimeout(reportSelection, 120);
+  });
+
+  // Long-press: on touchstart over a word, start a timer. If the user holds
+  // for ~500ms without moving, send the word back for lookup.
+  function wordAtPoint(x, y) {
+    let range;
+    if (document.caretRangeFromPoint) {
+      range = document.caretRangeFromPoint(x, y);
+    } else if (document.caretPositionFromPoint) {
+      const pos = document.caretPositionFromPoint(x, y);
+      if (!pos) return null;
+      range = document.createRange();
+      range.setStart(pos.offsetNode, pos.offset);
+      range.setEnd(pos.offsetNode, pos.offset);
+    }
+    if (!range) return null;
+    const node = range.startContainer;
+    if (node.nodeType !== Node.TEXT_NODE) return null;
+    const text = node.textContent;
+    let start = range.startOffset;
+    let end = range.startOffset;
+    const re = /[\p{L}\p{N}’'-]/u;
+    while (start > 0 && re.test(text[start - 1])) start--;
+    while (end < text.length && re.test(text[end])) end++;
+    const word = text.slice(start, end);
+    if (!word.trim()) return null;
+    return { word, node, start, end };
+  }
+
+  function handleLongPressStart(x, y) {
+    state.longPressTimer = setTimeout(() => {
+      const hit = wordAtPoint(x, y);
+      if (!hit) return;
+      const range = document.createRange();
+      range.setStart(hit.node, hit.start);
+      range.setEnd(hit.node, hit.end);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      const rect = range.getBoundingClientRect();
+      send("define-word", {
+        word: hit.word,
+        rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+      });
+    }, 500);
+  }
+
+  function cancelLongPress() {
+    if (state.longPressTimer) {
+      clearTimeout(state.longPressTimer);
+      state.longPressTimer = null;
+    }
+  }
+
+  document.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    handleLongPressStart(t.clientX, t.clientY);
+  }, { passive: true });
+  document.addEventListener("touchmove", cancelLongPress, { passive: true });
+  document.addEventListener("touchend", cancelLongPress, { passive: true });
+  document.addEventListener("touchcancel", cancelLongPress, { passive: true });
+
+  // Mouse: a 600ms hold of the right button counts as a long-press, while
+  // double-click triggers a quick lookup of the clicked word.
+  document.addEventListener("dblclick", (e) => {
+    const hit = wordAtPoint(e.clientX, e.clientY);
+    if (!hit) return;
+    send("define-word", { word: hit.word });
+  });
+
+  // Page navigation: keyboard arrows scroll one viewport at a time and
+  // request next/prev chapter at the boundary.
+  function pageHeight() { return window.innerHeight - 16; }
+  function atTop() { return window.scrollY <= 0; }
+  function atBottom() {
+    return window.scrollY + window.innerHeight >= document.body.scrollHeight - 2;
+  }
+
+  function goNext() {
+    if (atBottom()) {
+      send("navigate", { direction: "next-chapter" });
+    } else {
+      window.scrollBy({ top: pageHeight(), behavior: "smooth" });
+      reportProgress();
+    }
+  }
+
+  function goPrev() {
+    if (atTop()) {
+      send("navigate", { direction: "prev-chapter" });
+    } else {
+      window.scrollBy({ top: -pageHeight(), behavior: "smooth" });
+      reportProgress();
+    }
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
+      e.preventDefault();
+      goNext();
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp" || e.key === "Backspace") {
+      e.preventDefault();
+      goPrev();
+    }
+  });
+
+  function reportProgress() {
+    const max = Math.max(1, document.body.scrollHeight - window.innerHeight);
+    const pct = Math.min(100, Math.max(0, (window.scrollY / max) * 100));
+    send("progress", {
+      chapter: state.chapterIndex,
+      chapterCount: state.chapterCount,
+      chapterPercent: pct,
+    });
+  }
+
+  let scrollTimer = null;
+  window.addEventListener("scroll", () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(reportProgress, 200);
+  }, { passive: true });
+
+  window.addEventListener("resize", () => reportProgress());
+
+  // Public API invoked by the GTK side via runJavascript().
+  window.finlit = {
+    loadChapter(html, opts) {
+      const content = document.getElementById("content");
+      content.innerHTML = html;
+      state.chapterIndex = opts.index || 0;
+      state.chapterCount = opts.count || 1;
+      window.scrollTo(0, opts.scrollY || 0);
+      (opts.highlights || []).forEach(paintHighlight);
+      reportProgress();
+      send("chapter-loaded", { index: state.chapterIndex });
+    },
+    setSettings: applySettings,
+    setTheme: applyTheme,
+    addHighlight(descriptor) { paintHighlight(descriptor); },
+    removeHighlight(id) {
+      document.querySelectorAll('mark.finlit-highlight[data-id="' + id + '"]').forEach((node) => {
+        const parent = node.parentNode;
+        while (node.firstChild) parent.insertBefore(node.firstChild, node);
+        parent.removeChild(node);
+      });
+    },
+    scrollToDescriptor(descriptor) {
+      const range = rangeFromDescriptor(descriptor);
+      if (!range) return;
+      const rect = range.getBoundingClientRect();
+      window.scrollTo({ top: window.scrollY + rect.top - 80, behavior: "smooth" });
+    },
+    getCurrentLocation() {
+      const path = pathFor(document.elementFromPoint(window.innerWidth / 2, 24) || document.body);
+      send("location", {
+        chapter: state.chapterIndex,
+        scrollY: window.scrollY,
+        anchorPath: path,
+      });
+    },
+    selectionFromButtons(action) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+      const desc = describeRange(sel.getRangeAt(0));
+      send("annotation-action", { action, descriptor: desc });
+      sel.removeAllRanges();
+    },
+  };
+
+  send("ready");
+})();

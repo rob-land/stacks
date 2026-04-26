@@ -1,0 +1,436 @@
+"""WebKit-backed reader view."""
+from __future__ import annotations
+
+import json
+import logging
+from typing import Optional
+
+from gi.repository import Adw, Gdk, GLib, GObject, Gio, Gtk, WebKit
+
+from ..annotations.controller import AnnotationController
+from ..dictionary.lookup import lookup_async
+from ..library.models import Bookmark, Highlight, LocalBook
+from ..reader.epub import Book, Chapter, TocEntry, open_book
+from ..settings import Settings
+from .dictionary_popover import DictionaryPopover
+
+log = logging.getLogger(__name__)
+
+READER_HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<link rel="stylesheet" href="resource:///io/github/robland/Finlit/css/reader.css">
+</head>
+<body data-theme="light">
+<div id="content"></div>
+<script src="resource:///io/github/robland/Finlit/js/reader.js"></script>
+</body>
+</html>
+"""
+
+
+@Gtk.Template(resource_path="/io/github/robland/Finlit/ui/reader.ui")
+class FinlitReaderView(Adw.Bin):
+    __gtype_name__ = "FinlitReaderView"
+
+    __gsignals__ = {
+        "back": (GObject.SignalFlags.RUN_FIRST, None, ()),
+    }
+
+    reader_title: Adw.WindowTitle = Gtk.Template.Child()
+    back_button: Gtk.Button = Gtk.Template.Child()
+    webview_container: Gtk.Box = Gtk.Template.Child()
+    selection_revealer: Gtk.Revealer = Gtk.Template.Child()
+    highlight_button: Gtk.Button = Gtk.Template.Child()
+    note_button: Gtk.Button = Gtk.Template.Child()
+    bookmark_button: Gtk.Button = Gtk.Template.Child()
+    define_button: Gtk.Button = Gtk.Template.Child()
+    copy_button: Gtk.Button = Gtk.Template.Child()
+    progress_scale: Gtk.Scale = Gtk.Template.Child()
+    progress_adjustment: Gtk.Adjustment = Gtk.Template.Child()
+    prev_button: Gtk.Button = Gtk.Template.Child()
+    next_button: Gtk.Button = Gtk.Template.Child()
+    toc_list: Gtk.ListBox = Gtk.Template.Child()
+    bookmarks_list: Gtk.ListBox = Gtk.Template.Child()
+    annotations_list: Gtk.ListBox = Gtk.Template.Child()
+    toc_popover: Gtk.Popover = Gtk.Template.Child()
+    reader_overlay: Gtk.Overlay = Gtk.Template.Child()
+
+    def __init__(self, *, window) -> None:
+        super().__init__()
+        self.window = window
+        self.settings = Settings.get_default()
+        self.manager = window.library_manager
+        self.annotations = AnnotationController(self.manager)
+
+        self.book: Optional[LocalBook] = None
+        self.parsed: Optional[Book] = None
+        self.chapter_index: int = 0
+        self.current_selection: Optional[dict] = None
+        self.dictionary_popover = DictionaryPopover()
+        self.dictionary_popover.set_parent(self)
+        self.dictionary_popover.set_position(Gtk.PositionType.TOP)
+        self.dictionary_popover.set_autohide(True)
+
+        self._build_webview()
+        self._wire_buttons()
+        self._install_actions()
+        self._connect_settings()
+        self._suppress_progress_signal = False
+
+    # Setup --------------------------------------------------------------------------
+
+    def _build_webview(self) -> None:
+        settings = WebKit.Settings.new()
+        settings.set_javascript_can_open_windows_automatically(False)
+        settings.set_enable_developer_extras(True)
+        settings.set_enable_smooth_scrolling(True)
+        settings.set_enable_back_forward_navigation_gestures(False)
+
+        ucm = WebKit.UserContentManager.new()
+        ucm.register_script_message_handler("finlit", None)
+        ucm.connect("script-message-received", self._on_script_message)
+
+        self.webview = WebKit.WebView.new()
+        self.webview.set_settings(settings)
+        self.webview.set_user_content_manager(ucm)
+        self.webview.set_hexpand(True)
+        self.webview.set_vexpand(True)
+        self.webview.set_background_color(Gdk.RGBA(red=0, green=0, blue=0, alpha=0))
+        self.webview_container.append(self.webview)
+
+    def _wire_buttons(self) -> None:
+        self.back_button.connect("clicked", lambda *_: self.emit("back"))
+        self.next_button.connect("clicked", lambda *_: self._page_next())
+        self.prev_button.connect("clicked", lambda *_: self._page_prev())
+        self.progress_adjustment.connect("value-changed", self._on_progress_dragged)
+
+        self.highlight_button.connect("clicked", lambda *_: self._action("highlight"))
+        self.note_button.connect("clicked", lambda *_: self._action("note"))
+        self.bookmark_button.connect("clicked", lambda *_: self._toggle_bookmark())
+        self.define_button.connect("clicked", lambda *_: self._action("define"))
+        self.copy_button.connect("clicked", lambda *_: self._action("copy"))
+
+    def _install_actions(self) -> None:
+        actions = Gio.SimpleActionGroup()
+        for name, callback in [
+            ("font-bigger", self._on_font_bigger),
+            ("font-smaller", self._on_font_smaller),
+            ("toggle-bookmark", lambda *_: self._toggle_bookmark()),
+        ]:
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", callback)
+            actions.add_action(action)
+        self.insert_action_group("reader", actions)
+
+    def _connect_settings(self) -> None:
+        for key in ("font-family", "font-size", "line-height", "page-margin"):
+            self.settings.connect(key, self._push_settings_to_js)
+        self.settings.connect("color-scheme", self._update_theme_in_js)
+
+    # Public ------------------------------------------------------------------------
+
+    def load_book(self, book: LocalBook) -> None:
+        self.book = book
+        self.reader_title.set_title(book.title)
+        if book.authors:
+            self.reader_title.set_subtitle(", ".join(book.authors))
+        try:
+            self.parsed = open_book(book.file_path)
+        except Exception as exc:
+            log.exception("Failed to open EPUB")
+            self.window.show_toast(f"Could not open book: {exc}")
+            return
+        self._populate_toc()
+        self._populate_bookmarks()
+        self._populate_annotations()
+        progress = self.manager.load_progress(book.item_id)
+        start_chapter = progress.chapter_index if progress else 0
+        start_chapter = max(0, min(start_chapter, len(self.parsed.chapters) - 1))
+        scroll_y = 0
+        self.webview.connect("load-changed", self._on_webview_load_changed)
+        self.webview.load_html(READER_HTML, "resource:///io/github/robland/Finlit/")
+        self._pending_chapter = start_chapter
+        self._pending_scroll = scroll_y
+
+    # JS bridge -----------------------------------------------------------------------
+
+    def _on_script_message(self, _ucm, message) -> None:
+        try:
+            payload = json.loads(message.to_json(0))
+        except Exception:
+            log.exception("Bad bridge message")
+            return
+        kind = payload.get("kind")
+        data = payload.get("payload") or {}
+        if kind == "ready":
+            self._push_settings_to_js()
+            self._update_theme_in_js()
+            self._load_chapter(self._pending_chapter, scroll_y=self._pending_scroll)
+        elif kind == "chapter-loaded":
+            self.chapter_index = int(data.get("index", 0))
+        elif kind == "selection-changed":
+            self.current_selection = data
+            self.selection_revealer.set_reveal_child(True)
+        elif kind == "selection-cleared":
+            self.current_selection = None
+            self.selection_revealer.set_reveal_child(False)
+        elif kind == "define-word":
+            word = (data.get("word") or "").strip()
+            if word:
+                self._show_definition(word)
+        elif kind == "navigate":
+            direction = data.get("direction")
+            if direction == "next-chapter":
+                self._page_next()
+            elif direction == "prev-chapter":
+                self._page_prev()
+        elif kind == "progress":
+            self._record_progress(data)
+        elif kind == "annotation-action":
+            descriptor = data.get("descriptor") or {}
+            self.current_selection = descriptor
+            self._action(data.get("action") or "")
+
+    def _on_webview_load_changed(self, view, event):
+        if event == WebKit.LoadEvent.FINISHED:
+            view.disconnect_by_func(self._on_webview_load_changed)
+
+    # Actions -----------------------------------------------------------------------
+
+    def _action(self, kind: str) -> None:
+        if not self.book:
+            return
+        descriptor = self.current_selection
+        if kind == "copy" and descriptor and descriptor.get("text"):
+            display = self.get_display() or Gdk.Display.get_default()
+            clipboard = display.get_clipboard()
+            clipboard.set(descriptor["text"])
+            self.window.show_toast("Copied")
+            return
+        if kind == "define":
+            text = (descriptor or {}).get("text", "").strip()
+            word = text.split()[0] if text else ""
+            if word:
+                self._show_definition(word)
+            return
+        if not descriptor:
+            return
+        if kind == "highlight":
+            highlight = self.annotations.create_highlight(self.book.item_id, self.chapter_index, descriptor)
+            self._inject_highlight(highlight)
+            self._populate_annotations()
+            self.window.show_toast("Highlighted")
+        elif kind == "note":
+            self.annotations.add_note_for_selection(
+                self.window, self.book.item_id, self.chapter_index, descriptor,
+                on_done=lambda h: (self._inject_highlight(h), self._populate_annotations(),
+                                   self.window.show_toast("Note saved")),
+            )
+        elif kind == "bookmark":
+            self._toggle_bookmark()
+        self.selection_revealer.set_reveal_child(False)
+        self.current_selection = None
+
+    def _toggle_bookmark(self) -> None:
+        if not self.book:
+            return
+        bookmark = Bookmark.new(
+            book_id=self.book.item_id,
+            chapter_index=self.chapter_index,
+            scroll_y=0,
+            anchor_path="",
+            label=f"Chapter {self.chapter_index + 1}",
+        )
+        self.manager.add_bookmark(bookmark)
+        self._populate_bookmarks()
+        self.window.show_toast("Bookmark added")
+
+    def _inject_highlight(self, highlight: Highlight) -> None:
+        descriptor_json = json.dumps(highlight.descriptor())
+        self.webview.evaluate_javascript(
+            f"window.finlit.addHighlight({descriptor_json});",
+            -1, None, None, None, None, None,
+        )
+
+    # Chapter rendering --------------------------------------------------------------
+
+    def _load_chapter(self, index: int, *, scroll_y: int = 0) -> None:
+        if not self.parsed:
+            return
+        index = max(0, min(index, len(self.parsed.chapters) - 1))
+        chapter = self.parsed.chapters[index]
+        self.chapter_index = index
+        highlights = [h.descriptor() for h in self.manager.highlights_for_chapter(self.book.item_id, index)]
+        opts = {
+            "index": index,
+            "count": len(self.parsed.chapters),
+            "scrollY": scroll_y,
+            "highlights": highlights,
+        }
+        html_json = json.dumps(chapter.html)
+        opts_json = json.dumps(opts)
+        self.webview.evaluate_javascript(
+            f"window.finlit.loadChapter({html_json}, {opts_json});",
+            -1, None, None, None, None, None,
+        )
+
+    def _page_next(self) -> None:
+        if not self.parsed:
+            return
+        if self.chapter_index >= len(self.parsed.chapters) - 1:
+            self.window.show_toast("End of book")
+            return
+        self._load_chapter(self.chapter_index + 1)
+
+    def _page_prev(self) -> None:
+        if self.chapter_index <= 0:
+            return
+        self._load_chapter(self.chapter_index - 1)
+
+    def _on_progress_dragged(self, adjustment: Gtk.Adjustment) -> None:
+        if self._suppress_progress_signal or not self.parsed:
+            return
+        target = int(adjustment.get_value() / 100 * (len(self.parsed.chapters) - 1))
+        self._load_chapter(target)
+
+    def _record_progress(self, data: dict) -> None:
+        if not self.parsed or not self.book:
+            return
+        chapter_pct = float(data.get("chapterPercent", 0))
+        chapter = int(data.get("chapter", self.chapter_index))
+        chapter_count = max(1, int(data.get("chapterCount", len(self.parsed.chapters))))
+        overall = (chapter + chapter_pct / 100.0) / chapter_count * 100.0
+        self._suppress_progress_signal = True
+        self.progress_adjustment.set_value(overall)
+        self._suppress_progress_signal = False
+        self.manager.save_progress(self.book.item_id, chapter, chapter_pct, overall)
+
+    # Theming + settings -------------------------------------------------------------
+
+    def _push_settings_to_js(self, *_args) -> None:
+        settings = {
+            "fontFamily": self.settings.font_family,
+            "fontSize": self.settings.font_size,
+            "lineHeight": self.settings.line_height,
+            "pageMargin": self.settings.page_margin,
+        }
+        self.webview.evaluate_javascript(
+            f"window.finlit && window.finlit.setSettings({json.dumps(settings)});",
+            -1, None, None, None, None, None,
+        )
+
+    def _update_theme_in_js(self, *_args) -> None:
+        scheme = self.settings.color_scheme
+        if scheme == "force-dark":
+            theme = "dark"
+        elif scheme == "force-light":
+            theme = "light"
+        else:
+            style_manager = Adw.StyleManager.get_default()
+            theme = "dark" if style_manager.get_dark() else "light"
+        self.webview.evaluate_javascript(
+            f"window.finlit && window.finlit.setTheme({json.dumps(theme)});",
+            -1, None, None, None, None, None,
+        )
+
+    def _on_font_bigger(self, *_args) -> None:
+        self.settings.font_size = min(48, self.settings.font_size + 1)
+
+    def _on_font_smaller(self, *_args) -> None:
+        self.settings.font_size = max(10, self.settings.font_size - 1)
+
+    # TOC + bookmarks + annotations ---------------------------------------------------
+
+    def _populate_toc(self) -> None:
+        for child in list(self.toc_list):
+            self.toc_list.remove(child)
+        if not self.parsed:
+            return
+
+        def add(entries, depth=0):
+            for entry in entries:
+                row = Adw.ActionRow(title=entry.title, activatable=True)
+                if depth:
+                    row.set_margin_start(12 * depth)
+                row.connect("activated", lambda *_, e=entry: self._jump_to_toc(e))
+                self.toc_list.append(row)
+                if entry.children:
+                    add(entry.children, depth + 1)
+
+        add(self.parsed.toc)
+
+    def _jump_to_toc(self, entry: TocEntry) -> None:
+        self.toc_popover.popdown()
+        if entry.chapter_index >= 0:
+            self._load_chapter(entry.chapter_index)
+
+    def _populate_bookmarks(self) -> None:
+        for child in list(self.bookmarks_list):
+            self.bookmarks_list.remove(child)
+        if not self.book:
+            return
+        for bm in self.manager.bookmarks(self.book.item_id):
+            row = Adw.ActionRow(title=bm.label or f"Chapter {bm.chapter_index + 1}",
+                                subtitle=f"Position {bm.scroll_y}", activatable=True)
+            delete = Gtk.Button.new_from_icon_name("user-trash-symbolic")
+            delete.add_css_class("flat")
+            delete.connect("clicked", lambda _b, bm=bm: self._delete_bookmark(bm))
+            row.add_suffix(delete)
+            row.connect("activated", lambda *_, bm=bm: self._jump_to_bookmark(bm))
+            self.bookmarks_list.append(row)
+
+    def _jump_to_bookmark(self, bm: Bookmark) -> None:
+        self.toc_popover.popdown()
+        self._load_chapter(bm.chapter_index, scroll_y=bm.scroll_y)
+
+    def _delete_bookmark(self, bm: Bookmark) -> None:
+        self.manager.remove_bookmark(bm.id)
+        self._populate_bookmarks()
+
+    def _populate_annotations(self) -> None:
+        for child in list(self.annotations_list):
+            self.annotations_list.remove(child)
+        if not self.book:
+            return
+        for highlight in self.manager.all_highlights(self.book.item_id):
+            text_preview = highlight.text.strip().replace("\n", " ")[:80]
+            row = Adw.ActionRow(
+                title=text_preview or "(empty)",
+                subtitle=highlight.note or f"Chapter {highlight.chapter_index + 1}",
+                activatable=True,
+            )
+            edit = Gtk.Button.new_from_icon_name("document-edit-symbolic")
+            edit.add_css_class("flat")
+            edit.connect("clicked", lambda _b, h=highlight: self.annotations.edit_note(
+                self.window, h, lambda _h: self._populate_annotations()))
+            row.add_suffix(edit)
+            row.connect("activated", lambda *_, h=highlight: self._jump_to_highlight(h))
+            self.annotations_list.append(row)
+
+    def _jump_to_highlight(self, highlight: Highlight) -> None:
+        self.toc_popover.popdown()
+        if highlight.chapter_index != self.chapter_index:
+            self._load_chapter(highlight.chapter_index)
+        descriptor_json = json.dumps(highlight.descriptor())
+        self.webview.evaluate_javascript(
+            f"window.finlit.scrollToDescriptor({descriptor_json});",
+            -1, None, None, None, None, None,
+        )
+
+    # Dictionary --------------------------------------------------------------------
+
+    def _show_definition(self, word: str) -> None:
+        self.dictionary_popover.show_loading(word)
+        self.dictionary_popover.popup()
+
+        def on_done(definition, error):
+            if definition is None:
+                self.dictionary_popover.show_error(str(error) if error else "No definition found.")
+            else:
+                self.dictionary_popover.show_definition(definition)
+
+        lookup_async(word, on_done)

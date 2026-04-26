@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <requires lib="gtk" version="4.14"/>
+  <requires lib="Adw" version="1.6"/>
+  <template class="FinlitPreferencesWindow" parent="AdwPreferencesDialog">
+    <property name="title" translatable="yes">Preferences</property>
+    <child>
+      <object class="AdwPreferencesPage">
+        <property name="title" translatable="yes">Appearance</property>
+        <property name="icon-name">applications-graphics-symbolic</property>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Theme</property>
+            <child>
+              <object class="AdwComboRow" id="color_scheme_row">
+                <property name="title" translatable="yes">Color scheme</property>
+                <property name="subtitle" translatable="yes">Follow the system, or pick one for Finlit</property>
+                <property name="model">
+                  <object class="GtkStringList">
+                    <items>
+                      <item translatable="yes">Follow system</item>
+                      <item translatable="yes">Light</item>
+                      <item translatable="yes">Dark</item>
+                    </items>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Reading</property>
+            <child>
+              <object class="AdwComboRow" id="font_family_row">
+                <property name="title" translatable="yes">Font family</property>
+                <property name="model">
+                  <object class="GtkStringList">
+                    <items>
+                      <item>serif</item>
+                      <item>sans-serif</item>
+                      <item>monospace</item>
+                      <item>Cantarell</item>
+                      <item>Adwaita Sans</item>
+                    </items>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSpinRow" id="font_size_row">
+                <property name="title" translatable="yes">Font size</property>
+                <property name="adjustment">
+                  <object class="GtkAdjustment">
+                    <property name="lower">10</property>
+                    <property name="upper">48</property>
+                    <property name="step-increment">1</property>
+                    <property name="page-increment">2</property>
+                    <property name="value">18</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSpinRow" id="line_height_row">
+                <property name="title" translatable="yes">Line height</property>
+                <property name="digits">2</property>
+                <property name="adjustment">
+                  <object class="GtkAdjustment">
+                    <property name="lower">1.0</property>
+                    <property name="upper">2.5</property>
+                    <property name="step-increment">0.05</property>
+                    <property name="page-increment">0.2</property>
+                    <property name="value">1.6</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSpinRow" id="page_margin_row">
+                <property name="title" translatable="yes">Page margin</property>
+                <property name="adjustment">
+                  <object class="GtkAdjustment">
+                    <property name="lower">8</property>
+                    <property name="upper">96</property>
+                    <property name="step-increment">2</property>
+                    <property name="page-increment">8</property>
+                    <property name="value">32</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesPage">
+        <property name="title" translatable="yes">Lookups</property>
+        <property name="icon-name">accessories-dictionary-symbolic</property>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Dictionary</property>
+            <child>
+              <object class="AdwComboRow" id="dictionary_source_row">
+                <property name="title" translatable="yes">Source</property>
+                <property name="subtitle" translatable="yes">Where to look up word definitions</property>
+                <property name="model">
+                  <object class="GtkStringList">
+                    <items>
+                      <item>Wiktionary</item>
+                      <item>DictionaryAPI.dev</item>
+                    </items>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesPage">
+        <property name="title" translatable="yes">Account</property>
+        <property name="icon-name">avatar-default-symbolic</property>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Jellyfin</property>
+            <child>
+              <object class="AdwActionRow" id="server_row">
+                <property name="title" translatable="yes">Server</property>
+                <property name="subtitle">—</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwActionRow" id="account_row">
+                <property name="title" translatable="yes">Account</property>
+                <property name="subtitle">—</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="sign_out_button">
+                <property name="label" translatable="yes">Sign Out</property>
+                <property name="halign">center</property>
+                <property name="margin-top">12</property>
+                <style>
+                  <class name="destructive-action"/>
+                  <class name="pill"/>
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+  </template>
+</interface>
