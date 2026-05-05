@@ -22,17 +22,17 @@ READER_HTML = """
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<link rel="stylesheet" href="resource:///io/github/robland/Finlit/css/reader.css">
+<link rel="stylesheet" href="resource:///land/rob/Finlit/css/reader.css">
 </head>
 <body data-theme="light">
 <div id="content"></div>
-<script src="resource:///io/github/robland/Finlit/js/reader.js"></script>
+<script src="resource:///land/rob/Finlit/js/reader.js"></script>
 </body>
 </html>
 """
 
 
-@Gtk.Template(resource_path="/io/github/robland/Finlit/ui/reader.ui")
+@Gtk.Template(resource_path="/land/rob/Finlit/ui/reader.ui")
 class FinlitReaderView(Adw.Bin):
     __gtype_name__ = "FinlitReaderView"
 
@@ -152,7 +152,7 @@ class FinlitReaderView(Adw.Bin):
         start_chapter = max(0, min(start_chapter, len(self.parsed.chapters) - 1))
         scroll_y = 0
         self.webview.connect("load-changed", self._on_webview_load_changed)
-        self.webview.load_html(READER_HTML, "resource:///io/github/robland/Finlit/")
+        self.webview.load_html(READER_HTML, "resource:///land/rob/Finlit/")
         self._pending_chapter = start_chapter
         self._pending_scroll = scroll_y
 

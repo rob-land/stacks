@@ -25,7 +25,7 @@ class FinlitApplication(Adw.Application):
         super().__init__(
             application_id=APP_ID,
             flags=Gio.ApplicationFlags.HANDLES_OPEN,
-            resource_base_path="/io/github/robland/Finlit",
+            resource_base_path="/land/rob/Finlit",
         )
         self.version = version
         self.settings = Settings.get_default()
@@ -77,7 +77,7 @@ class FinlitApplication(Adw.Application):
 
     def _load_css(self) -> None:
         provider = Gtk.CssProvider()
-        provider.load_from_resource("/io/github/robland/Finlit/css/style.css")
+        provider.load_from_resource("/land/rob/Finlit/css/style.css")
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(),
             provider,

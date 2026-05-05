@@ -7,7 +7,7 @@ devices, backed by a [Jellyfin](https://jellyfin.org) server. Users
 sign in to a Jellyfin instance, browse the books library, download for
 offline reading, and read with annotations and dictionary lookups.
 
-App ID: `io.github.robland.Finlit`. License: GPL-3.0-or-later.
+App ID: `land.rob.Finlit`. License: GPL-3.0-or-later.
 
 Written entirely by Claude. PRs welcome.
 
@@ -22,7 +22,7 @@ Written entirely by Claude. PRs welcome.
 - **Build system**: Meson + Ninja (with `meson_options.txt` `profile`
   for dev vs release builds)
 - **Packaging**: Flatpak (manifest:
-  `build-aux/flatpak/io.github.robland.Finlit.json`), GNOME 50 SDK
+  `build-aux/flatpak/land.rob.Finlit.json`), GNOME 50 SDK
 - **Storage**: SQLite for local library, secrets via libsecret
 - **Sync**: Jellyfin `UserData.PlayedPercentage` for progress, plus a
   Finlit JSON payload mirrored in
@@ -74,9 +74,9 @@ meson install -C _build
 flatpak install --user org.gnome.Sdk//50 org.gnome.Platform//50
 
 flatpak-builder --user --install --force-clean _flatpak \
-    build-aux/flatpak/io.github.robland.Finlit.json
+    build-aux/flatpak/land.rob.Finlit.json
 
-flatpak run io.github.robland.Finlit
+flatpak run land.rob.Finlit
 ```
 
 Refresh `python3-deps` checksums with `flatpak-pip-generator` after
@@ -90,11 +90,11 @@ regenerated for the build to succeed.
   inside a WebKit WebView; treat the WebKit bridge as the API boundary.
 - `finlit.in` is processed by Meson at build time to produce the launch
   script with real install paths.
-- GSettings schema: `io.github.robland.Finlit.gschema.xml` — used for
+- GSettings schema: `land.rob.Finlit.gschema.xml` — used for
   reader styling, theme pin, and last server.
-- App-id namespace `io.github.robland.Finlit` is the outlier among the
-  user's other GNOME projects (which use `land.rob.X`); preserved here
-  because metadata and GResource paths are wired to it.
+- App-id is `land.rob.Finlit` (matches the user's other GNOME
+  projects). Earlier metadata used `io.github.robland.Finlit`; if you
+  see that string anywhere, it is stale and should be updated.
 
 ## Things to watch out for
 

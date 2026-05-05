@@ -6,7 +6,7 @@ import uuid
 
 from gi.repository import Gio, GLib
 
-APP_ID = os.environ.get("FINLIT_APP_ID", "io.github.robland.Finlit")
+APP_ID = os.environ.get("FINLIT_APP_ID", "land.rob.Finlit")
 
 
 class Settings:

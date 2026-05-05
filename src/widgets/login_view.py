@@ -14,7 +14,7 @@ from ..settings import Settings
 log = logging.getLogger(__name__)
 
 
-@Gtk.Template(resource_path="/io/github/robland/Finlit/ui/login.ui")
+@Gtk.Template(resource_path="/land/rob/Finlit/ui/login.ui")
 class FinlitLoginView(Adw.Bin):
     __gtype_name__ = "FinlitLoginView"
 

@@ -65,7 +65,7 @@
                 <property name="name">empty</property>
                 <property name="child">
                   <object class="AdwStatusPage">
-                    <property name="icon-name">io.github.robland.Finlit-symbolic</property>
+                    <property name="icon-name">land.rob.Finlit-symbolic</property>
                     <property name="title" translatable="yes">Your library is empty</property>
                     <property name="description" translatable="yes">Add some books on your Jellyfin server, then refresh.</property>
                   </object>

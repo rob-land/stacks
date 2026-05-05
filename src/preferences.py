@@ -12,7 +12,7 @@ DICTIONARY_INDEX = {"wiktionary": 0, "dictionaryapi": 1}
 DICTIONARY_REVERSE = {v: k for k, v in DICTIONARY_INDEX.items()}
 
 
-@Gtk.Template(resource_path="/io/github/robland/Finlit/ui/preferences.ui")
+@Gtk.Template(resource_path="/land/rob/Finlit/ui/preferences.ui")
 class FinlitPreferencesWindow(Adw.PreferencesDialog):
     __gtype_name__ = "FinlitPreferencesWindow"
 

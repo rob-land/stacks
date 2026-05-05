@@ -66,14 +66,14 @@ meson install -C _build
 ```sh
 flatpak install --user org.gnome.Sdk//50 org.gnome.Platform//50
 flatpak-builder --user --install --force-clean _flatpak \
-    build-aux/flatpak/io.github.robland.Finlit.json
-flatpak run io.github.robland.Finlit
+    build-aux/flatpak/land.rob.Finlit.json
+flatpak run land.rob.Finlit
 ```
 
 The Python dependencies are pulled in through a `python3-deps` module in
 the manifest. Refresh checksums with `flatpak-pip-generator` whenever you
 bump a version. The placeholder hashes in
-`build-aux/flatpak/io.github.robland.Finlit.json` will need to be
+`build-aux/flatpak/land.rob.Finlit.json` will need to be
 regenerated for the manifest to build cleanly.
 
 ## Notes on the sync protocol

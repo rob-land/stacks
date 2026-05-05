@@ -1,5 +1,5 @@
 {
-    "id": "io.github.robland.Finlit",
+    "id": "land.rob.Finlit",
     "runtime": "org.gnome.Platform",
     "runtime-version": "50",
     "sdk": "org.gnome.Sdk",
@@ -12,7 +12,7 @@
         "--device=dri",
         "--filesystem=xdg-download",
         "--talk-name=org.freedesktop.secrets",
-        "--metadata=X-DConf=migrate-path=/io/github/robland/Finlit/"
+        "--metadata=X-DConf=migrate-path=/land/rob/Finlit/"
     ],
     "cleanup": [
         "/include",

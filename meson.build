@@ -14,7 +14,7 @@ if not py_installation.found()
   error('No valid python3 installation found')
 endif
 
-application_id = 'io.github.robland.Finlit'
+application_id = 'land.rob.Finlit'
 project_name = 'finlit'
 
 prefix = get_option('prefix')

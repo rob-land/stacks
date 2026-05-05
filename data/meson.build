@@ -1,6 +1,6 @@
 desktop_file = i18n.merge_file(
   input: configure_file(
-    input: 'io.github.robland.Finlit.desktop.in.in',
+    input: 'land.rob.Finlit.desktop.in.in',
     output: '@BASENAME@',
     configuration: {'app-id': application_id},
   ),
@@ -18,7 +18,7 @@ endif
 
 appstream_file = i18n.merge_file(
   input: configure_file(
-    input: 'io.github.robland.Finlit.metainfo.xml.in.in',
+    input: 'land.rob.Finlit.metainfo.xml.in.in',
     output: '@BASENAME@',
     configuration: {'app-id': application_id},
   ),
@@ -35,7 +35,7 @@ if appstreamcli.found()
 endif
 
 install_data(
-  'io.github.robland.Finlit.gschema.xml',
+  'land.rob.Finlit.gschema.xml',
   install_dir: datadir / 'glib-2.0' / 'schemas',
 )
 
