@@ -1,0 +1,216 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $FinlitReaderView: Adw.Bin {
+  child: Adw.ToolbarView toolbar_view {
+    reveal-top-bars: true;
+    reveal-bottom-bars: true;
+
+    [top]
+    Adw.HeaderBar header_bar {
+      title-widget: Adw.WindowTitle reader_title {};
+
+      [start]
+      Button back_button {
+        icon-name: "go-previous-symbolic";
+        tooltip-text: _("Back to library");
+      }
+
+      [end]
+      MenuButton reader_menu_button {
+        icon-name: "view-more-symbolic";
+        tooltip-text: _("Reader options");
+        menu-model: reader_menu;
+      }
+
+      [end]
+      MenuButton toc_button {
+        icon-name: "view-list-symbolic";
+        tooltip-text: _("Contents and Bookmarks");
+
+        popover: Popover toc_popover {
+          width-request: 320;
+          height-request: 420;
+
+          Stack toc_stack {
+            vexpand: true;
+
+            StackPage {
+              name: "contents";
+              title: _("Contents");
+
+              child: ScrolledWindow {
+                vexpand: true;
+
+                ListBox toc_list {
+                  selection-mode: none;
+
+                  styles [
+                    "navigation-sidebar",
+                  ]
+                }
+              };
+            }
+
+            StackPage {
+              name: "bookmarks";
+              title: _("Bookmarks");
+
+              child: ScrolledWindow {
+                vexpand: true;
+
+                ListBox bookmarks_list {
+                  selection-mode: none;
+
+                  styles [
+                    "navigation-sidebar",
+                  ]
+                }
+              };
+            }
+
+            StackPage {
+              name: "annotations";
+              title: _("Annotations");
+
+              child: ScrolledWindow {
+                vexpand: true;
+
+                ListBox annotations_list {
+                  selection-mode: none;
+
+                  styles [
+                    "navigation-sidebar",
+                  ]
+                }
+              };
+            }
+
+            StackSwitcher {
+              stack: toc_stack;
+              hexpand: true;
+            }
+          }
+        };
+      }
+    }
+
+    content: Overlay reader_overlay {
+      hexpand: true;
+      vexpand: true;
+
+      [overlay]
+      Revealer selection_revealer {
+        halign: center;
+        valign: end;
+        margin-bottom: 96;
+        transition-type: slide_up;
+        reveal-child: false;
+
+        Box selection_actions {
+          orientation: horizontal;
+          spacing: 6;
+
+          styles [
+            "osd",
+            "toolbar",
+          ]
+
+          Button highlight_button {
+            icon-name: "marker-symbolic";
+            tooltip-text: _("Highlight");
+          }
+
+          Button note_button {
+            icon-name: "document-edit-symbolic";
+            tooltip-text: _("Add note");
+          }
+
+          Button bookmark_button {
+            icon-name: "user-bookmarks-symbolic";
+            tooltip-text: _("Bookmark this location");
+          }
+
+          Button define_button {
+            icon-name: "accessories-dictionary-symbolic";
+            tooltip-text: _("Define");
+          }
+
+          Button copy_button {
+            icon-name: "edit-copy-symbolic";
+            tooltip-text: _("Copy");
+          }
+        }
+      }
+
+      child: Box webview_container {
+        orientation: vertical;
+        hexpand: true;
+        vexpand: true;
+      };
+    };
+
+    [bottom]
+    Adw.HeaderBar bottom_bar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      title-widget: Box {
+        orientation: horizontal;
+        spacing: 12;
+        hexpand: true;
+
+        Button prev_button {
+          icon-name: "go-previous-symbolic";
+          tooltip-text: _("Previous");
+        }
+
+        Scale progress_scale {
+          hexpand: true;
+          draw-value: false;
+
+          adjustment: Adjustment progress_adjustment {
+            lower: 0;
+            upper: 100;
+            step-increment: 1;
+            page-increment: 5;
+          };
+        }
+
+        Button next_button {
+          icon-name: "go-next-symbolic";
+          tooltip-text: _("Next");
+        }
+      };
+    }
+  };
+}
+
+menu reader_menu {
+  section {
+    item {
+      label: _("_Larger text");
+      action: "reader.font-bigger";
+    }
+
+    item {
+      label: _("_Smaller text");
+      action: "reader.font-smaller";
+    }
+  }
+
+  section {
+    item {
+      label: _("Toggle _Bookmark Here");
+      action: "reader.toggle-bookmark";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Preferences");
+      action: "app.preferences";
+    }
+  }
+}
+

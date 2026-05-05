@@ -1,0 +1,87 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $FinlitLoginView: Adw.Bin {
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      title-widget: Adw.WindowTitle {
+        title: _("Connect to Jellyfin");
+      };
+    }
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        title: _("Discovered Servers");
+
+        ListBox servers_list {
+          selection-mode: none;
+
+          styles [
+            "boxed-list",
+          ]
+
+          [placeholder]
+          Adw.ActionRow {
+            title: _("No servers found yet");
+            subtitle: _("Searching the local network…");
+          }
+        }
+
+        Box {
+          margin-top: 12;
+          halign: center;
+          spacing: 6;
+
+          Button rescan_button {
+            label: _("Rescan Network");
+          }
+
+          Spinner discovery_spinner {
+            spinning: true;
+          }
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Manual Connection");
+
+        Adw.EntryRow server_url_row {
+          title: _("Server URL");
+          show-apply-button: false;
+        }
+
+        Adw.EntryRow username_row {
+          title: _("Username");
+        }
+
+        Adw.PasswordEntryRow password_row {
+          title: _("Password");
+        }
+
+        Button login_button {
+          label: _("Sign In");
+          margin-top: 12;
+          halign: center;
+
+          styles [
+            "suggested-action",
+            "pill",
+          ]
+        }
+
+        Label status_label {
+          margin-top: 12;
+          halign: center;
+          wrap: true;
+          visible: false;
+
+          styles [
+            "error",
+          ]
+        }
+      }
+    };
+  };
+}
+

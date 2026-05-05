@@ -47,6 +47,7 @@ if compile_schemas.found()
 endif
 
 subdir('icons')
+subdir('ui')
 
 gnome.compile_resources(
   application_id,
@@ -54,4 +55,6 @@ gnome.compile_resources(
   gresource_bundle: true,
   install: true,
   install_dir: pkgdatadir,
+  dependencies: blueprints,
+  source_dir: [meson.current_source_dir(), meson.current_build_dir()],
 )

@@ -1,0 +1,135 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $FinlitPreferencesWindow: Adw.PreferencesDialog {
+  title: _("Preferences");
+
+  Adw.PreferencesPage {
+    title: _("Appearance");
+    icon-name: "applications-graphics-symbolic";
+
+    Adw.PreferencesGroup {
+      title: _("Theme");
+
+      Adw.ComboRow color_scheme_row {
+        title: _("Color scheme");
+        subtitle: _("Follow the system, or pick one for Finlit");
+
+        model: StringList {
+          strings [
+            _("Follow system"),
+            _("Light"),
+            _("Dark"),
+          ]
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Reading");
+
+      Adw.ComboRow font_family_row {
+        title: _("Font family");
+
+        model: StringList {
+          strings [
+            "serif",
+            "sans-serif",
+            "monospace",
+            "Cantarell",
+            "Adwaita Sans",
+          ]
+        };
+      }
+
+      Adw.SpinRow font_size_row {
+        title: _("Font size");
+
+        adjustment: Adjustment {
+          lower: 10;
+          upper: 48;
+          step-increment: 1;
+          page-increment: 2;
+          value: 18;
+        };
+      }
+
+      Adw.SpinRow line_height_row {
+        title: _("Line height");
+        digits: 2;
+
+        adjustment: Adjustment {
+          lower: 1.0;
+          upper: 2.5;
+          step-increment: 0.05;
+          page-increment: 0.2;
+          value: 1.6;
+        };
+      }
+
+      Adw.SpinRow page_margin_row {
+        title: _("Page margin");
+
+        adjustment: Adjustment {
+          lower: 8;
+          upper: 96;
+          step-increment: 2;
+          page-increment: 8;
+          value: 32;
+        };
+      }
+    }
+  }
+
+  Adw.PreferencesPage {
+    title: _("Lookups");
+    icon-name: "accessories-dictionary-symbolic";
+
+    Adw.PreferencesGroup {
+      title: _("Dictionary");
+
+      Adw.ComboRow dictionary_source_row {
+        title: _("Source");
+        subtitle: _("Where to look up word definitions");
+
+        model: StringList {
+          strings [
+            "Wiktionary",
+            "DictionaryAPI.dev",
+          ]
+        };
+      }
+    }
+  }
+
+  Adw.PreferencesPage {
+    title: _("Account");
+    icon-name: "avatar-default-symbolic";
+
+    Adw.PreferencesGroup {
+      title: _("Jellyfin");
+
+      Adw.ActionRow server_row {
+        title: _("Server");
+        subtitle: "—";
+      }
+
+      Adw.ActionRow account_row {
+        title: _("Account");
+        subtitle: "—";
+      }
+
+      Button sign_out_button {
+        label: _("Sign Out");
+        halign: center;
+        margin-top: 12;
+
+        styles [
+          "destructive-action",
+          "pill",
+        ]
+      }
+    }
+  }
+}
+

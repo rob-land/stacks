@@ -1,0 +1,17 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $FinlitWindow: Adw.ApplicationWindow {
+  default-width: 900;
+  default-height: 700;
+  width-request: 360;
+  height-request: 294;
+  title: _("Finlit");
+
+  content: Adw.ToastOverlay toast_overlay {
+    child: Stack main_stack {
+      transition-type: crossfade;
+    };
+  };
+}
+

@@ -1,0 +1,118 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $FinlitLibraryView: Adw.Bin {
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      title-widget: Adw.WindowTitle window_title {
+        title: _("Library");
+      };
+
+      [start]
+      ToggleButton search_toggle {
+        icon-name: "system-search-symbolic";
+        tooltip-text: _("Search");
+      }
+
+      [end]
+      MenuButton primary_menu_button {
+        icon-name: "open-menu-symbolic";
+        primary: true;
+        tooltip-text: _("Main Menu");
+        menu-model: primary_menu;
+      }
+
+      [end]
+      Button refresh_button {
+        icon-name: "view-refresh-symbolic";
+        tooltip-text: _("Refresh from server");
+      }
+    }
+
+    [top]
+    SearchBar search_bar {
+      search-mode-enabled: bind search_toggle.active no-sync-create bidirectional;
+
+      SearchEntry search_entry {
+        hexpand: true;
+        placeholder-text: _("Search your library");
+      }
+    }
+
+    content: Stack library_stack {
+      StackPage {
+        name: "loading";
+
+        child: Adw.Spinner {
+          halign: center;
+          valign: center;
+          width-request: 48;
+          height-request: 48;
+        };
+      }
+
+      StackPage {
+        name: "empty";
+
+        child: Adw.StatusPage {
+          icon-name: "land.rob.Finlit-symbolic";
+          title: _("Your library is empty");
+          description: _("Add some books on your Jellyfin server, then refresh.");
+        };
+      }
+
+      StackPage {
+        name: "grid";
+
+        child: ScrolledWindow {
+          hscrollbar-policy: never;
+
+          Adw.Clamp {
+            maximum-size: 1200;
+            tightening-threshold: 600;
+
+            FlowBox books_flow {
+              homogeneous: true;
+              row-spacing: 18;
+              column-spacing: 18;
+              margin-top: 18;
+              margin-bottom: 18;
+              margin-start: 18;
+              margin-end: 18;
+              selection-mode: none;
+              min-children-per-line: 1;
+              max-children-per-line: 8;
+              valign: start;
+            }
+          }
+        };
+      }
+    };
+  };
+}
+
+menu primary_menu {
+  section {
+    item {
+      label: _("_Preferences");
+      action: "app.preferences";
+    }
+
+    item {
+      label: _("_Keyboard Shortcuts");
+      action: "win.show-help-overlay";
+    }
+
+    item {
+      label: _("_Sign Out");
+      action: "app.sign-out";
+    }
+
+    item {
+      label: _("_About Finlit");
+      action: "app.about";
+    }
+  }
+}
+

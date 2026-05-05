@@ -14,8 +14,8 @@ Written entirely by Claude. PRs welcome.
 ## Tech stack
 
 - **Language**: Python 3.10+
-- **UI toolkit**: GTK 4.14+ + libadwaita 1.6+ (PyGObject), with `.ui`
-  XML template files
+- **UI toolkit**: GTK 4.14+ + libadwaita 1.6+ (PyGObject), with
+  Blueprint (`.blp`) UI templates compiled to `.ui` at build time
 - **Reader**: WebKitGTK 6.0 — the EPUB renderer is HTML/CSS/JS in a
   WebView; Python builds the document model and pushes content over
   the WebKit message bridge.
@@ -85,8 +85,9 @@ regenerated for the build to succeed.
 
 ## Key conventions
 
-- UI is defined in XML template files under `data/ui/` — keep logic in
-  Python, layout in `.ui`. The reader-page surface itself is HTML/CSS/JS
+- UI is defined in Blueprint files under `data/ui/*.blp`, compiled to
+  `.ui` at build time and bundled via GResource. Keep logic in Python,
+  layout in `.blp`. The reader-page surface itself is HTML/CSS/JS
   inside a WebKit WebView; treat the WebKit bridge as the API boundary.
 - `finlit.in` is processed by Meson at build time to produce the launch
   script with real install paths.
