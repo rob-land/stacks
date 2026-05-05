@@ -93,4 +93,4 @@ backend.
 
 ## License
 
-GPL-3.0-or-later. See `LICENSE`.
+GPL-3.0-or-later. See `COPYING`.

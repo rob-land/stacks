@@ -1,0 +1,105 @@
+# Finlit — CLAUDE.md
+
+## What this project is
+
+An adaptive ebook reader for the GNOME desktop and Phosh-based mobile
+devices, backed by a [Jellyfin](https://jellyfin.org) server. Users
+sign in to a Jellyfin instance, browse the books library, download for
+offline reading, and read with annotations and dictionary lookups.
+
+App ID: `io.github.robland.Finlit`. License: GPL-3.0-or-later.
+
+Written entirely by Claude. PRs welcome.
+
+## Tech stack
+
+- **Language**: Python 3.10+
+- **UI toolkit**: GTK 4.14+ + libadwaita 1.6+ (PyGObject), with `.ui`
+  XML template files
+- **Reader**: WebKitGTK 6.0 — the EPUB renderer is HTML/CSS/JS in a
+  WebView; Python builds the document model and pushes content over
+  the WebKit message bridge.
+- **Build system**: Meson + Ninja (with `meson_options.txt` `profile`
+  for dev vs release builds)
+- **Packaging**: Flatpak (manifest:
+  `build-aux/flatpak/io.github.robland.Finlit.json`), GNOME 50 SDK
+- **Storage**: SQLite for local library, secrets via libsecret
+- **Sync**: Jellyfin `UserData.PlayedPercentage` for progress, plus a
+  Finlit JSON payload mirrored in
+  `DisplayPreferences/finlit.annotations.<itemId>` per book.
+
+## Python dependencies (runtime)
+
+`requests`, `zeroconf`, `ebooklib`. Bundled into the Flatpak via
+`python3-deps` in the manifest — regenerate with `flatpak-pip-generator`
+whenever a version bumps.
+
+## Source layout
+
+```
+src/
+├── main.py                 Entry point
+├── application.py          Adw.Application subclass
+├── window.py               Main window
+├── preferences.py
+├── settings.py             GSettings wrapper
+├── logging_setup.py
+├── finlit.in               Launcher script (processed by Meson)
+├── jellyfin/               Jellyfin REST client + discovery (UDP / mDNS)
+├── library/                Local library, SQLite, sync, libsecret bridge
+├── reader/                 EPUB parsing, document model
+├── annotations/            Highlights, notes, bookmarks UI helpers
+├── dictionary/             Wiktionary / DictionaryAPI.dev lookups
+└── widgets/                Login, library, and reader views
+data/
+├── ui/                     GTK4 UI template files (.ui XML)
+├── js/, css/               In-WebView reader assets
+└── icons/
+po/                         Translation infrastructure
+```
+
+## Build workflow
+
+### Local (no Flatpak)
+
+```sh
+meson setup _build
+meson compile -C _build
+meson install -C _build
+```
+
+### Flatpak
+
+```sh
+flatpak install --user org.gnome.Sdk//50 org.gnome.Platform//50
+
+flatpak-builder --user --install --force-clean _flatpak \
+    build-aux/flatpak/io.github.robland.Finlit.json
+
+flatpak run io.github.robland.Finlit
+```
+
+Refresh `python3-deps` checksums with `flatpak-pip-generator` after
+changing dependencies; the placeholder hashes in the manifest must be
+regenerated for the build to succeed.
+
+## Key conventions
+
+- UI is defined in XML template files under `data/ui/` — keep logic in
+  Python, layout in `.ui`. The reader-page surface itself is HTML/CSS/JS
+  inside a WebKit WebView; treat the WebKit bridge as the API boundary.
+- `finlit.in` is processed by Meson at build time to produce the launch
+  script with real install paths.
+- GSettings schema: `io.github.robland.Finlit.gschema.xml` — used for
+  reader styling, theme pin, and last server.
+- App-id namespace `io.github.robland.Finlit` is the outlier among the
+  user's other GNOME projects (which use `land.rob.X`); preserved here
+  because metadata and GResource paths are wired to it.
+
+## Things to watch out for
+
+- The Jellyfin "annotations" sync abuses `DisplayPreferences` — Jellyfin
+  has no first-class API for arbitrary per-book payloads. If multi-user
+  sync is needed, swap `src/library/sync.py` for a real backend.
+- WebKitGTK is heavy and the Flatpak runtime version pins it; bumping
+  GNOME runtime can change WebKit behavior subtly (selection, fonts).
