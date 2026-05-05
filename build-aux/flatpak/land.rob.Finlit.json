@@ -38,35 +38,7 @@
                 }
             ]
         },
-        {
-            "name": "python3-deps",
-            "buildsystem": "simple",
-            "build-commands": [
-                "pip3 install --verbose --exists-action=i --no-index --find-links=\"file://${PWD}\" --prefix=${FLATPAK_DEST} --no-build-isolation ebooklib lxml beautifulsoup4 requests zeroconf ifaddr"
-            ],
-            "sources": [
-                {
-                    "type": "file",
-                    "url": "https://files.pythonhosted.org/packages/source/E/EbookLib/EbookLib-0.18.tar.gz",
-                    "sha256": "38f2ac9a3d3501b7505b06b58b020fc3a3416b746b1bd28ee7bdcab5c5e4d518"
-                },
-                {
-                    "type": "file",
-                    "url": "https://files.pythonhosted.org/packages/source/r/requests/requests-2.32.3.tar.gz",
-                    "sha256": "55365417734eb18255590a9ff9eb97e9e1da868d4ccd6402399eaf68af20a760"
-                },
-                {
-                    "type": "file",
-                    "url": "https://files.pythonhosted.org/packages/source/z/zeroconf/zeroconf-0.136.2.tar.gz",
-                    "sha256": "4f08d65a6df3f4c1b9094f4a05e6a25f47e3b8b4c4b07a9ef9b89a5a2dee2d0b"
-                },
-                {
-                    "type": "file",
-                    "url": "https://files.pythonhosted.org/packages/source/i/ifaddr/ifaddr-0.2.0.tar.gz",
-                    "sha256": "cc0cbfcaabf765d44595825fb96a99bb12c79716b73b44330ea38ee2b0c4aed4"
-                }
-            ]
-        },
+        "python3-deps.json",
         {
             "name": "finlit",
             "builddir": true,
