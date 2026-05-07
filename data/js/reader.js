@@ -5,10 +5,14 @@
   "use strict";
 
   const send = (kind, payload) => {
+    // WebKitGTK 6's JSCValue.to_json double-encodes when we pass a string
+    // (it sees a primitive and JSON-encodes it). Posting the dict directly
+    // gives the Python side a proper JSON object on first parse.
     try {
-      window.webkit.messageHandlers.finlit.postMessage(
-        JSON.stringify({ kind, payload: payload || {} })
-      );
+      window.webkit.messageHandlers.finlit.postMessage({
+        kind,
+        payload: payload || {},
+      });
     } catch (e) {
       console.error("finlit bridge error", e);
     }
@@ -254,15 +258,54 @@
     scrollTimer = setTimeout(reportProgress, 200);
   }, { passive: true });
 
-  window.addEventListener("resize", () => reportProgress());
+  window.addEventListener("resize", () => {
+    if (state.fixedLayoutFit) state.fixedLayoutFit();
+    reportProgress();
+  });
 
-  // Public API invoked by the GTK side via runJavascript().
+  function applyFixedLayout(opts) {
+    const fixed = !!opts.fixedLayout;
+    const w = opts.viewportWidth | 0;
+    const h = opts.viewportHeight | 0;
+    document.body.classList.toggle("finlit-fixed-layout", fixed);
+    if (!fixed || w <= 0 || h <= 0) {
+      document.body.style.removeProperty("--finlit-page-w");
+      document.body.style.removeProperty("--finlit-page-h");
+      return;
+    }
+    document.body.style.setProperty("--finlit-page-w", w + "px");
+    document.body.style.setProperty("--finlit-page-h", h + "px");
+    const content = document.getElementById("content");
+    const fit = () => {
+      const scale = Math.min(window.innerWidth / w, window.innerHeight / h);
+      content.style.transformOrigin = "top left";
+      content.style.transform = `scale(${scale})`;
+      content.style.width = w + "px";
+      content.style.height = h + "px";
+    };
+    fit();
+    state.fixedLayoutFit = fit;
+  }
+
+  function resetContentTransform(content) {
+    content.style.removeProperty("transform");
+    content.style.removeProperty("width");
+    content.style.removeProperty("height");
+    state.fixedLayoutFit = null;
+  }
+
+  // Public API invoked by the GTK side via runJavascript(). EPUB content
+  // comes from a local file the user explicitly downloaded, so the inner
+  // markup is treated as trusted within this sandboxed WebView.
   window.finlit = {
     loadChapter(html, opts) {
       const content = document.getElementById("content");
+      resetContentTransform(content);
+      // eslint-disable-next-line no-unsanitized/property -- trusted local EPUB
       content.innerHTML = html;
       state.chapterIndex = opts.index || 0;
       state.chapterCount = opts.count || 1;
+      applyFixedLayout(opts);
       window.scrollTo(0, opts.scrollY || 0);
       (opts.highlights || []).forEach(paintHighlight);
       reportProgress();

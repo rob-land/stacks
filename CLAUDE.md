@@ -119,3 +119,25 @@ regenerated for the build to succeed.
   sync is needed, swap `src/library/sync.py` for a real backend.
 - WebKitGTK is heavy and the Flatpak runtime version pins it; bumping
   GNOME runtime can change WebKit behavior subtly (selection, fonts).
+- The runtime is WebKit 6 (GNOME 50). Three traps that surface as
+  *silent* failures because Flatpak hides app stdout:
+  1. `WebKitWebView.set_user_content_manager()` doesn't exist; pass the
+     manager via `WebKit.WebView(user_content_manager=ucm)` at
+     construction.
+  2. `resource://` URIs are not resolved against GResource by WebKit.
+     Inline CSS/JS into the shell document instead of `<link>`/`<script>`
+     references (`widgets/reader_view.py:_build_reader_html`).
+  3. The `script-message-received` callback gets a `JSCValue`, not a
+     `WebKitJavascriptResult`. Posting a stringified payload from JS
+     gives the Python side a JSON-encoded string — post the dict
+     directly and `json.loads(message.to_json(0))` once.
+- App stdout is lost inside the Flatpak. The root logger mirrors to
+  `~/.var/app/land.rob.Finlit/data/finlit/finlit.log` (rotating);
+  `--env=FINLIT_PROFILE=development` switches to DEBUG, and
+  `--env=FINLIT_DEBUG_AUTOOPEN=<id-prefix>` synthetically clicks the
+  first downloaded book matching the prefix.
+- Big libraries (1000+ books) require chunked rendering of the All
+  grid — building every `BookCard` in a single synchronous loop pegs
+  the UI thread long enough that GTK never dispatches clicks. The
+  Reading and Authors tabs are cheap; the All grid is built lazily on
+  tab activation in chunks (`widgets/library_view.py`).

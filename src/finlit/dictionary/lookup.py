@@ -53,7 +53,7 @@ def lookup_async(word: str, on_done: Callable[[Optional[Definition], Optional[Ex
             GLib.idle_add(lambda: on_done(result, None))
         except Exception as exc:
             log.exception("Dictionary lookup failed")
-            GLib.idle_add(lambda: on_done(None, exc))
+            GLib.idle_add(lambda exc=exc: on_done(None, exc))
 
     threading.Thread(target=worker, daemon=True, name="finlit-dict").start()
 

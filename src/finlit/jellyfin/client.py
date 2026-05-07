@@ -4,6 +4,7 @@ Endpoints:
   POST /Users/AuthenticateByName              -> login
   POST /Sessions/Logout                       -> revoke token
   GET  /Items?IncludeItemTypes=Book           -> list books
+  GET  /Items/{id}                            -> single item details
   GET  /Items/{id}/Download                   -> download EPUB
   GET  /Items/{id}/Images/Primary             -> cover image
   POST /Sessions/Playing                      -> playback start
@@ -21,7 +22,7 @@ import logging
 import os
 import socket
 from dataclasses import dataclass
-from typing import Iterable, List, Optional
+from typing import Callable, Iterable, Iterator, List, Optional
 from urllib.parse import urljoin
 
 import requests
@@ -30,6 +31,11 @@ log = logging.getLogger(__name__)
 
 CLIENT_NAME = "Finlit"
 CLIENT_VERSION = os.environ.get("FINLIT_VERSION", "0.1.0")
+
+# Generous read timeout — Jellyfin libraries with many books and slow disks
+# can take a long time to enumerate, especially behind a reverse proxy.
+SLOW_QUERY_TIMEOUT = (10, 120)
+COVER_TIMEOUT = (10, 60)
 
 
 @dataclass
@@ -49,6 +55,16 @@ class JellyfinBook:
 
 class JellyfinError(Exception):
     """Raised when the Jellyfin API returns an error."""
+
+
+class JellyfinAuthError(JellyfinError):
+    """Raised when the server rejects our token (HTTP 401)."""
+
+
+def _raise_for_status(response: requests.Response) -> None:
+    if response.status_code == 401:
+        raise JellyfinAuthError("Jellyfin session is no longer valid")
+    response.raise_for_status()
 
 
 class JellyfinClient:
@@ -110,25 +126,67 @@ class JellyfinClient:
     def system_info(self) -> dict:
         url = urljoin(self.base_url + "/", "System/Info/Public")
         response = self.session.get(url, timeout=10)
-        response.raise_for_status()
+        _raise_for_status(response)
         return response.json()
 
     # Library ------------------------------------------------------------------------
 
     def list_books(self) -> List[JellyfinBook]:
+        return list(self.iter_books())
+
+    def iter_books(
+        self,
+        *,
+        page_size: int = 200,
+        on_page: Optional[Callable[[List[JellyfinBook], int, int], bool]] = None,
+    ) -> Iterator[JellyfinBook]:
+        """Yield books from Jellyfin in pages.
+
+        ``on_page`` is invoked after each page with ``(books, fetched, total)``.
+        Return ``False`` to stop early.
+        """
         if not self.user_id:
             raise JellyfinError("Not authenticated")
         url = urljoin(self.base_url + "/", f"Users/{self.user_id}/Items")
-        params = {
-            "IncludeItemTypes": "Book",
-            "Recursive": "true",
-            "Fields": "Overview,SortName,MediaSources,UserData,People",
-            "SortBy": "SortName",
-        }
+        start = 0
+        total = -1
+        while True:
+            params = {
+                "IncludeItemTypes": "Book",
+                "Recursive": "true",
+                # Drop heavy fields (Overview, MediaSources) from the index call —
+                # MediaSources alone can dominate the response size for big libraries.
+                "Fields": "SortName,UserData,People,SeriesName",
+                "EnableImageTypes": "Primary",
+                "SortBy": "SortName",
+                "Limit": page_size,
+                "StartIndex": start,
+            }
+            response = self.session.get(url, params=params, timeout=SLOW_QUERY_TIMEOUT)
+            _raise_for_status(response)
+            data = response.json() or {}
+            items = data.get("Items") or []
+            total = int(data.get("TotalRecordCount", len(items))) if total < 0 else total
+            page = [self._parse_book(item) for item in items]
+            for book in page:
+                yield book
+            start += len(items)
+            if on_page is not None:
+                cont = on_page(page, start, total)
+                if cont is False:
+                    return
+            if not items or start >= total:
+                return
+
+    def fetch_media_source(self, item_id: str) -> dict:
+        """Fetch the heavy MediaSources field on demand (only needed for download)."""
+        if not self.user_id:
+            raise JellyfinError("Not authenticated")
+        url = urljoin(self.base_url + "/", f"Users/{self.user_id}/Items/{item_id}")
+        params = {"Fields": "MediaSources"}
         response = self.session.get(url, params=params, timeout=20)
-        response.raise_for_status()
-        items = response.json().get("Items", [])
-        return [self._parse_book(item) for item in items]
+        _raise_for_status(response)
+        return response.json() or {}
 
     def _parse_book(self, item: dict) -> JellyfinBook:
         media_sources = item.get("MediaSources") or []
@@ -150,6 +208,10 @@ class JellyfinClient:
         ud = item.get("UserData") or {}
         if "PlayedPercentage" in ud and ud["PlayedPercentage"] is not None:
             played_pct = float(ud["PlayedPercentage"])
+        # Jellyfin returns 100% for "Played" books even when the percentage was
+        # never reported; fall back to 100% if the item is marked played.
+        if played_pct == 0.0 and ud.get("Played"):
+            played_pct = 100.0
         return JellyfinBook(
             item_id=item["Id"],
             name=item.get("Name", "Untitled"),
@@ -167,7 +229,7 @@ class JellyfinClient:
     def download_book(self, item_id: str, dest_path: str, *, chunk_size: int = 65536) -> None:
         url = urljoin(self.base_url + "/", f"Items/{item_id}/Download")
         with self.session.get(url, stream=True, timeout=60) as response:
-            response.raise_for_status()
+            _raise_for_status(response)
             tmp = dest_path + ".part"
             with open(tmp, "wb") as fh:
                 for chunk in response.iter_content(chunk_size=chunk_size):
@@ -176,8 +238,8 @@ class JellyfinClient:
             os.replace(tmp, dest_path)
 
     def download_cover(self, url: str, dest_path: str) -> None:
-        response = self.session.get(url, timeout=20)
-        response.raise_for_status()
+        response = self.session.get(url, timeout=COVER_TIMEOUT)
+        _raise_for_status(response)
         with open(dest_path, "wb") as fh:
             fh.write(response.content)
 
@@ -213,5 +275,5 @@ class JellyfinClient:
             return {}
         url = urljoin(self.base_url + "/", f"Users/{self.user_id}/Items/{item_id}")
         response = self.session.get(url, timeout=10)
-        response.raise_for_status()
+        _raise_for_status(response)
         return response.json().get("UserData", {})

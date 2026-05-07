@@ -33,6 +33,31 @@
   margin-top: 4px;
 }
 
+.book-status-badge {
+  background: alpha(@window_bg_color, 0.85);
+  color: @window_fg_color;
+  border: 1px solid alpha(@window_fg_color, 0.18);
+  border-radius: 999px;
+  padding: 2px 8px;
+  min-width: 18px;
+  font-size: 0.78em;
+  font-weight: 600;
+}
+
+.book-status-badge.done {
+  background: @success_bg_color;
+  color: @success_fg_color;
+  border-color: transparent;
+}
+
+.book-cloud-icon {
+  background: alpha(@window_bg_color, 0.75);
+  border: 1px solid alpha(@window_fg_color, 0.15);
+  border-radius: 999px;
+  padding: 4px;
+  -gtk-icon-size: 16px;
+}
+
 .annotation-row .text {
   font-style: italic;
   opacity: 0.85;
@@ -45,7 +70,6 @@
 .dictionary-popover {
   padding: 12px;
   min-width: 280px;
-  max-width: 360px;
 }
 
 .dictionary-popover .word {

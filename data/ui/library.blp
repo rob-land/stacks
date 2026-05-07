@@ -2,93 +2,233 @@ using Gtk 4.0;
 using Adw 1;
 
 template $FinlitLibraryView: Adw.Bin {
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {
-      title-widget: Adw.WindowTitle window_title {
-        title: _("Library");
-      };
+  child: Adw.NavigationView nav_view {
+    Adw.NavigationPage root_page {
+      tag: "root";
+      title: _("Finlit");
 
-      [start]
-      ToggleButton search_toggle {
-        icon-name: "system-search-symbolic";
-        tooltip-text: _("Search");
-      }
+      child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar header_bar {
+          title-widget: Adw.ViewSwitcher view_switcher {
+            stack: view_stack;
+            policy: narrow;
+          };
 
-      [end]
-      MenuButton primary_menu_button {
-        icon-name: "open-menu-symbolic";
-        primary: true;
-        tooltip-text: _("Main Menu");
-        menu-model: primary_menu;
-      }
+          [start]
+          ToggleButton search_toggle {
+            icon-name: "system-search-symbolic";
+            tooltip-text: _("Search");
+          }
 
-      [end]
-      Button refresh_button {
-        icon-name: "view-refresh-symbolic";
-        tooltip-text: _("Refresh from server");
-      }
-    }
+          [end]
+          MenuButton primary_menu_button {
+            icon-name: "open-menu-symbolic";
+            primary: true;
+            tooltip-text: _("Main Menu");
+            menu-model: primary_menu;
+          }
 
-    [top]
-    SearchBar search_bar {
-      search-mode-enabled: bind search_toggle.active no-sync-create bidirectional;
+          [end]
+          Button refresh_button {
+            icon-name: "view-refresh-symbolic";
+            tooltip-text: _("Refresh from server");
+          }
+        }
 
-      SearchEntry search_entry {
-        hexpand: true;
-        placeholder-text: _("Search your library");
-      }
-    }
+        [top]
+        SearchBar search_bar {
+          search-mode-enabled: bind search_toggle.active no-sync-create bidirectional;
 
-    content: Stack library_stack {
-      StackPage {
-        name: "loading";
+          SearchEntry search_entry {
+            hexpand: true;
+            placeholder-text: _("Search your library");
+          }
+        }
 
-        child: Adw.Spinner {
-          halign: center;
-          valign: center;
-          width-request: 48;
-          height-request: 48;
-        };
-      }
+        content: Adw.ViewStack view_stack {
+          enable-transitions: true;
 
-      StackPage {
-        name: "empty";
+          Adw.ViewStackPage {
+            name: "reading";
+            title: _("Reading");
+            icon-name: "bookmark-new-symbolic";
 
-        child: Adw.StatusPage {
-          icon-name: "land.rob.Finlit-symbolic";
-          title: _("Your library is empty");
-          description: _("Add some books on your Jellyfin server, then refresh.");
-        };
-      }
+            child: Stack reading_stack {
+              StackPage {
+                name: "loading";
 
-      StackPage {
-        name: "grid";
+                child: Adw.Spinner {
+                  halign: center;
+                  valign: center;
+                  width-request: 48;
+                  height-request: 48;
+                };
+              }
 
-        child: ScrolledWindow {
-          hscrollbar-policy: never;
+              StackPage {
+                name: "empty";
 
-          Adw.Clamp {
-            maximum-size: 1200;
-            tightening-threshold: 600;
+                child: Adw.StatusPage {
+                  icon-name: "bookmark-new-symbolic";
+                  title: _("Nothing in progress");
+                  description: _("Open a book from your library to start reading.");
+                };
+              }
 
-            FlowBox books_flow {
-              homogeneous: true;
-              row-spacing: 18;
-              column-spacing: 18;
-              margin-top: 18;
-              margin-bottom: 18;
-              margin-start: 18;
-              margin-end: 18;
-              selection-mode: none;
-              min-children-per-line: 1;
-              max-children-per-line: 8;
-              valign: start;
-            }
+              StackPage {
+                name: "grid";
+
+                child: ScrolledWindow {
+                  hscrollbar-policy: never;
+
+                  Adw.Clamp {
+                    maximum-size: 1200;
+                    tightening-threshold: 600;
+
+                    FlowBox reading_flow {
+                      homogeneous: false;
+                      row-spacing: 18;
+                      column-spacing: 18;
+                      margin-top: 18;
+                      margin-bottom: 18;
+                      margin-start: 18;
+                      margin-end: 18;
+                      selection-mode: none;
+                      min-children-per-line: 1;
+                      max-children-per-line: 8;
+                      valign: start;
+                    }
+                  }
+                };
+              }
+            };
+          }
+
+          Adw.ViewStackPage {
+            name: "authors";
+            title: _("Authors");
+            icon-name: "system-users-symbolic";
+
+            child: Stack authors_stack {
+              StackPage {
+                name: "loading";
+
+                child: Adw.Spinner {
+                  halign: center;
+                  valign: center;
+                  width-request: 48;
+                  height-request: 48;
+                };
+              }
+
+              StackPage {
+                name: "empty";
+
+                child: Adw.StatusPage {
+                  icon-name: "system-users-symbolic";
+                  title: _("No authors yet");
+                  description: _("Once your Jellyfin library finishes syncing, browse it by author here.");
+                };
+              }
+
+              StackPage {
+                name: "list";
+
+                child: ScrolledWindow {
+                  hscrollbar-policy: never;
+
+                  Adw.Clamp {
+                    maximum-size: 800;
+                    tightening-threshold: 480;
+
+                    ListBox authors_list {
+                      selection-mode: none;
+                      margin-top: 12;
+                      margin-bottom: 18;
+                      margin-start: 12;
+                      margin-end: 12;
+                      valign: start;
+
+                      styles ["boxed-list"]
+                    }
+                  }
+                };
+              }
+            };
+          }
+
+          Adw.ViewStackPage {
+            name: "all";
+            title: _("All");
+            icon-name: "view-grid-symbolic";
+
+            child: Stack all_stack {
+              StackPage {
+                name: "loading";
+
+                child: Adw.Spinner {
+                  halign: center;
+                  valign: center;
+                  width-request: 48;
+                  height-request: 48;
+                };
+              }
+
+              StackPage {
+                name: "empty";
+
+                child: Adw.StatusPage {
+                  icon-name: "land.rob.Finlit-symbolic";
+                  title: _("Your library is empty");
+                  description: _("Add some books on your Jellyfin server, then refresh.");
+                };
+              }
+
+              StackPage {
+                name: "grid";
+
+                child: ScrolledWindow {
+                  hscrollbar-policy: never;
+
+                  Box {
+                    orientation: vertical;
+
+                    Label loading_banner {
+                      visible: false;
+                      label: _("Loading more books…");
+                      margin-top: 6;
+
+                      styles ["dim-label", "caption"]
+                    }
+
+                    Adw.Clamp {
+                      maximum-size: 1200;
+                      tightening-threshold: 600;
+
+                      FlowBox all_flow {
+                        homogeneous: false;
+                        row-spacing: 18;
+                        column-spacing: 18;
+                        margin-top: 12;
+                        margin-bottom: 18;
+                        margin-start: 18;
+                        margin-end: 18;
+                        selection-mode: none;
+                        min-children-per-line: 1;
+                        max-children-per-line: 8;
+                        valign: start;
+                      }
+                    }
+                  }
+                };
+              }
+            };
           }
         };
-      }
-    };
+
+      };
+    }
   };
 }
 
@@ -115,4 +255,3 @@ menu primary_menu {
     }
   }
 }
-

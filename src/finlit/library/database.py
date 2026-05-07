@@ -4,9 +4,17 @@ from __future__ import annotations
 import os
 import sqlite3
 import threading
-from typing import Iterable, List, Optional
+from typing import Any, Iterable, List, Optional
 
 from .models import Bookmark, Highlight, LocalBook, ReadingProgress
+
+
+def _row_value(row: sqlite3.Row, key: str, default: Any) -> Any:
+    try:
+        value = row[key]
+    except (IndexError, KeyError):
+        return default
+    return value if value is not None else default
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS books (
@@ -21,7 +29,9 @@ CREATE TABLE IF NOT EXISTS books (
     server_url TEXT,
     progress REAL NOT NULL DEFAULT 0,
     downloaded INTEGER NOT NULL DEFAULT 0,
-    last_opened_at REAL NOT NULL DEFAULT 0
+    last_opened_at REAL NOT NULL DEFAULT 0,
+    sort_title TEXT NOT NULL DEFAULT '',
+    cover_url TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS progress (
@@ -72,6 +82,17 @@ class Database:
         self._conn = sqlite3.connect(path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        existing = {row["name"] for row in self._conn.execute("PRAGMA table_info(books)")}
+        for column, ddl in (
+            ("sort_title", "ALTER TABLE books ADD COLUMN sort_title TEXT NOT NULL DEFAULT ''"),
+            ("cover_url",  "ALTER TABLE books ADD COLUMN cover_url TEXT NOT NULL DEFAULT ''"),
+        ):
+            if column not in existing:
+                self._conn.execute(ddl)
+        self._conn.commit()
 
     # Generic helpers ----------------------------------------------------------------
 
@@ -93,8 +114,8 @@ class Database:
             """
             INSERT INTO books (item_id, title, authors, series, overview, file_format,
                                file_path, cover_path, server_url, progress, downloaded,
-                               last_opened_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                               last_opened_at, sort_title, cover_url)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(item_id) DO UPDATE SET
               title=excluded.title,
               authors=excluded.authors,
@@ -105,7 +126,9 @@ class Database:
               cover_path=excluded.cover_path,
               server_url=excluded.server_url,
               progress=COALESCE(excluded.progress, books.progress),
-              downloaded=excluded.downloaded
+              downloaded=excluded.downloaded,
+              sort_title=excluded.sort_title,
+              cover_url=excluded.cover_url
             """,
             (
                 book.item_id,
@@ -120,6 +143,8 @@ class Database:
                 book.progress,
                 int(book.downloaded),
                 book.last_opened_at,
+                book.sort_title,
+                book.cover_url or "",
             ),
         )
 
@@ -162,6 +187,8 @@ class Database:
             progress=row["progress"] or 0.0,
             downloaded=bool(row["downloaded"]),
             last_opened_at=row["last_opened_at"] or 0.0,
+            sort_title=_row_value(row, "sort_title", ""),
+            cover_url=_row_value(row, "cover_url", ""),
         )
 
     # Progress -----------------------------------------------------------------------

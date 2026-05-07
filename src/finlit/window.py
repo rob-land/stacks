@@ -24,6 +24,7 @@ class FinlitWindow(Adw.ApplicationWindow):
 
     def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
+        log.info("FinlitWindow init")
         self.settings = Settings.get_default()
         self.library_manager = LibraryManager()
         self.client: JellyfinClient | None = None
@@ -50,6 +51,7 @@ class FinlitWindow(Adw.ApplicationWindow):
         self.show_reader(book)
 
     def show_reader(self, book) -> None:
+        log.info("show_reader: id=%s file=%s", book.item_id, book.file_path)
         if self._reader_view is None:
             self._reader_view = FinlitReaderView(window=self)
             self.main_stack.add_named(self._reader_view, "reader")
@@ -58,6 +60,7 @@ class FinlitWindow(Adw.ApplicationWindow):
         self.main_stack.set_visible_child_name("reader")
 
     def show_library(self) -> None:
+        log.info("show_library")
         if self._library_view is None:
             self._library_view = FinlitLibraryView(window=self)
             self.main_stack.add_named(self._library_view, "library")
@@ -83,6 +86,13 @@ class FinlitWindow(Adw.ApplicationWindow):
         self.settings.username = ""
         self.show_login()
         self.show_toast("Signed out")
+
+    def handle_session_expired(self) -> None:
+        """Drop the stale token and bounce the user back to login."""
+        self.client = None
+        self.library_manager.forget_credentials()
+        self.show_login()
+        self.show_toast("Session expired — please sign in again")
 
     # Internals -----------------------------------------------------------------------
 
@@ -115,4 +125,5 @@ class FinlitWindow(Adw.ApplicationWindow):
         self.show_library()
 
     def _on_book_activated(self, _view, book) -> None:
+        log.info("book-activated signal received: %s", book.item_id)
         self.show_reader(book)

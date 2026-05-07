@@ -21,6 +21,73 @@ class LocalBook:
     progress: float = 0.0
     downloaded: bool = False
     last_opened_at: float = 0.0
+    sort_title: str = ""
+    cover_url: str = ""
+
+    @property
+    def primary_author(self) -> str:
+        return self.authors[0] if self.authors else ""
+
+    @property
+    def author_sort_key(self) -> str:
+        return _author_sort_key(self.primary_author)
+
+    @property
+    def title_sort_key(self) -> str:
+        base = self.sort_title or self.title or ""
+        return _strip_leading_article(base).lower()
+
+
+_LEADING_ARTICLES = ("the ", "a ", "an ")
+
+
+def _strip_leading_article(text: str) -> str:
+    lower = text.lower()
+    for article in _LEADING_ARTICLES:
+        if lower.startswith(article):
+            return text[len(article):]
+    return text
+
+
+_SURNAME_PREFIXES = {
+    "de", "del", "della", "di", "da", "du", "la", "le", "van", "von",
+    "der", "den", "ten", "ter", "af", "av", "el", "al", "bin", "ibn",
+    "mac", "mc", "saint", "st", "st.", "san", "santa",
+}
+_NAME_SUFFIXES = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "phd", "md"}
+
+
+def _author_sort_key(author: str) -> str:
+    """Return a 'Last, First' style key for ordering an author by surname.
+
+    Handles common multi-word surnames (e.g. "Le Guin", "van der Waals") and
+    strips trailing suffixes like "Jr." before picking the surname tokens.
+    """
+    name = (author or "").strip()
+    if not name:
+        return "￿"  # sort empty authors last
+    if "," in name:
+        return name.lower()
+    parens = name.find("(")
+    if parens != -1:
+        name = name[:parens].strip()
+    parts = name.split()
+    if len(parts) <= 1:
+        return name.lower()
+    last_idx = len(parts) - 1
+    if parts[last_idx].lower().rstrip(".,") in _NAME_SUFFIXES and last_idx > 0:
+        last_idx -= 1
+    # Walk backwards while preceding tokens look like surname prefixes.
+    surname_start = last_idx
+    while surname_start > 0:
+        candidate = parts[surname_start - 1].lower().rstrip(".,")
+        if candidate in _SURNAME_PREFIXES:
+            surname_start -= 1
+        else:
+            break
+    surname = " ".join(parts[surname_start:last_idx + 1])
+    given = " ".join(parts[:surname_start] + parts[last_idx + 1:])
+    return f"{surname}, {given}".strip(", ").lower()
 
 
 @dataclass

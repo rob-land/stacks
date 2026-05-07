@@ -28,6 +28,8 @@ class DictionaryPopover(Gtk.Popover):
         scroller = Gtk.ScrolledWindow()
         scroller.set_min_content_height(220)
         scroller.set_max_content_height(360)
+        scroller.set_max_content_width(360)
+        scroller.set_propagate_natural_width(True)
         scroller.set_child(self._stack)
         self.set_child(scroller)
 

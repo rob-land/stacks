@@ -41,6 +41,10 @@ class Chapter:
     href: str
     title: str
     html: str
+    head_html: str = ""
+    properties: str = ""  # OPF spine 'properties' attribute (e.g. 'page-spread-left')
+    viewport_width: int = 0
+    viewport_height: int = 0
 
 
 @dataclass
@@ -52,6 +56,9 @@ class Book:
     chapters: List[Chapter]
     toc: List[TocEntry]
     resources: dict  # path -> bytes (images, css)
+    fixed_layout: bool = False
+    rendition: dict = field(default_factory=dict)
+    epub_version: str = "3.0"
 
 
 def open_book(path: str) -> Book:
@@ -72,11 +79,19 @@ def _load(zf: zipfile.ZipFile) -> Book:
     opf_path = rootfile_el.get("full-path")
     base = posixpath.dirname(opf_path)
     opf = ET.fromstring(zf.read(opf_path))
+    epub_version = opf.get("version", "3.0")
 
     metadata = opf.find("opf:metadata", NS)
     title = _findtext(metadata, "dc:title") or "Untitled"
-    authors = [el.text or "" for el in metadata.findall("dc:creator", NS) if el.text]
+    authors: List[str] = []
+    if metadata is not None:
+        for el in metadata.findall("dc:creator", NS):
+            if el.text:
+                authors.append(el.text)
     language = _findtext(metadata, "dc:language") or "en"
+
+    rendition = _parse_rendition(metadata) if metadata is not None else {}
+    fixed_layout = rendition.get("layout", "") == "pre-paginated"
 
     manifest = {}
     for item in opf.findall("opf:manifest/opf:item", NS):
@@ -86,13 +101,17 @@ def _load(zf: zipfile.ZipFile) -> Book:
             "properties": item.get("properties", ""),
         }
 
-    spine_ids: List[str] = []
+    spine_entries: List[tuple[str, str]] = []  # (idref, properties)
     for itemref in opf.findall("opf:spine/opf:itemref", NS):
-        spine_ids.append(itemref.get("idref"))
+        # 'linear=no' items (e.g. footnotes only reachable from links) are skipped
+        # from the read flow.
+        if (itemref.get("linear") or "yes").lower() == "no":
+            continue
+        spine_entries.append((itemref.get("idref"), itemref.get("properties", "") or ""))
 
     chapters: List[Chapter] = []
     resources: dict[str, bytes] = {}
-    for ch_index, idref in enumerate(spine_ids):
+    for ch_index, (idref, properties) in enumerate(spine_entries):
         meta = manifest.get(idref)
         if not meta:
             continue
@@ -103,9 +122,21 @@ def _load(zf: zipfile.ZipFile) -> Book:
         except KeyError:
             log.warning("Spine item %s missing", full)
             continue
+        head_html = _extract_head(raw)
         body = _extract_body(raw)
         body = _rewrite_resources(body, base, full, resources, zf)
-        chapters.append(Chapter(index=ch_index, href=full, title="", html=body))
+        head_styles = _inline_stylesheets(head_html, full, zf)
+        viewport_w, viewport_h = _viewport_dimensions(head_html)
+        chapters.append(Chapter(
+            index=ch_index,
+            href=full,
+            title="",
+            html=body,
+            head_html=head_styles,
+            properties=properties,
+            viewport_width=viewport_w,
+            viewport_height=viewport_h,
+        ))
 
     toc = _load_toc(zf, opf, base, manifest, chapters)
     cover_html = chapters[0].html if chapters else None
@@ -117,7 +148,23 @@ def _load(zf: zipfile.ZipFile) -> Book:
         chapters=chapters,
         toc=toc,
         resources=resources,
+        fixed_layout=fixed_layout,
+        rendition=rendition,
+        epub_version=epub_version,
     )
+
+
+def _parse_rendition(metadata) -> dict:
+    """Pick out EPUB 3 rendition:* metadata (layout, orientation, spread)."""
+    out: dict[str, str] = {}
+    for meta_el in metadata.findall("opf:meta", NS):
+        prop = (meta_el.get("property") or "").strip()
+        if not prop.startswith("rendition:"):
+            continue
+        key = prop.split(":", 1)[1]
+        if meta_el.text:
+            out[key] = meta_el.text.strip()
+    return out
 
 
 def _findtext(parent, tag: str) -> Optional[str]:
@@ -130,6 +177,7 @@ def _findtext(parent, tag: str) -> Optional[str]:
 
 
 _BODY_RE = re.compile(r"<body[^>]*>(.*?)</body>", re.IGNORECASE | re.DOTALL)
+_HEAD_RE = re.compile(r"<head[^>]*>(.*?)</head>", re.IGNORECASE | re.DOTALL)
 
 
 def _extract_body(html: str) -> str:
@@ -139,7 +187,19 @@ def _extract_body(html: str) -> str:
     return match.group(1)
 
 
-_SRC_RE = re.compile(r'(src|href)="([^"]+)"', re.IGNORECASE)
+def _extract_head(html: str) -> str:
+    match = _HEAD_RE.search(html)
+    if not match:
+        return ""
+    return match.group(1)
+
+
+# Match src="...", href="...", and xlink:href="...". Trailing 'L' on quote
+# group avoids confusing the regex engine; the pattern accepts either.
+_SRC_RE = re.compile(
+    r'(src|href|xlink:href|poster)\s*=\s*"([^"]+)"',
+    re.IGNORECASE,
+)
 
 
 def _rewrite_resources(html: str, base: str, current_file: str,
@@ -149,7 +209,7 @@ def _rewrite_resources(html: str, base: str, current_file: str,
     def repl(match: re.Match) -> str:
         attr = match.group(1)
         url = match.group(2)
-        if url.startswith(("http://", "https://", "data:", "mailto:", "#")):
+        if url.startswith(("http://", "https://", "data:", "mailto:", "#", "javascript:")):
             return match.group(0)
         decoded = unquote(url.split("#", 1)[0])
         try:
@@ -161,17 +221,116 @@ def _rewrite_resources(html: str, base: str, current_file: str,
         except KeyError:
             return match.group(0)
         media = _guess_media_type(full)
-        import base64
-        encoded = base64.b64encode(data).decode("ascii")
+        if media == "text/css":
+            try:
+                css = data.decode("utf-8", errors="replace")
+            except Exception:
+                css = ""
+            css = _rewrite_css(css, full, zf)
+            encoded_css = "data:text/css;charset=utf-8;base64," + _b64(css.encode("utf-8"))
+            return f'{attr}="{encoded_css}"'
+        encoded = _b64(data)
         return f'{attr}="data:{media};base64,{encoded}"'
 
     return _SRC_RE.sub(repl, html)
+
+
+_CSS_URL_RE = re.compile(r"url\(\s*['\"]?([^'\")]+)['\"]?\s*\)", re.IGNORECASE)
+
+
+def _rewrite_css(css: str, css_path: str, zf: zipfile.ZipFile) -> str:
+    """Inline url(...) references inside a stylesheet as data URLs."""
+    css_dir = posixpath.dirname(css_path)
+
+    def repl(match: re.Match) -> str:
+        url = match.group(1).strip()
+        if url.startswith(("http://", "https://", "data:")):
+            return match.group(0)
+        decoded = unquote(url.split("#", 1)[0])
+        try:
+            full = posixpath.normpath(posixpath.join(css_dir, decoded))
+        except ValueError:
+            return match.group(0)
+        try:
+            data = zf.read(full)
+        except KeyError:
+            return match.group(0)
+        media = _guess_media_type(full)
+        return f"url(data:{media};base64,{_b64(data)})"
+
+    return _CSS_URL_RE.sub(repl, css)
+
+
+def _b64(data: bytes) -> str:
+    import base64
+    return base64.b64encode(data).decode("ascii")
+
+
+_LINK_RE = re.compile(
+    r'<link[^>]+rel\s*=\s*"stylesheet"[^>]*href\s*=\s*"([^"]+)"[^>]*/?>',
+    re.IGNORECASE,
+)
+_INLINE_STYLE_RE = re.compile(r"<style[^>]*>(.*?)</style>", re.IGNORECASE | re.DOTALL)
+
+
+def _inline_stylesheets(head_html: str, current_file: str, zf: zipfile.ZipFile) -> str:
+    """Collapse <link rel=stylesheet> + <style> blocks from <head> into a
+    single inline <style> chunk that can be prepended to chapter HTML.
+    """
+    if not head_html:
+        return ""
+    chunks: List[str] = []
+    for m in _LINK_RE.finditer(head_html):
+        href = unquote(m.group(1).split("#", 1)[0])
+        if href.startswith(("http://", "https://", "data:")):
+            continue
+        try:
+            full = posixpath.normpath(posixpath.join(posixpath.dirname(current_file), href))
+            css = zf.read(full).decode("utf-8", errors="replace")
+        except (KeyError, ValueError):
+            continue
+        chunks.append(_rewrite_css(css, full, zf))
+    for m in _INLINE_STYLE_RE.finditer(head_html):
+        chunks.append(_rewrite_css(m.group(1), current_file, zf))
+    if not chunks:
+        return ""
+    return "<style>\n" + "\n".join(chunks) + "\n</style>"
+
+
+_VIEWPORT_RE = re.compile(
+    r'<meta[^>]+name\s*=\s*"viewport"[^>]*content\s*=\s*"([^"]+)"',
+    re.IGNORECASE,
+)
+
+
+def _viewport_dimensions(head_html: str) -> tuple[int, int]:
+    """Pull width/height (in px) out of an EPUB3 fixed-layout viewport meta."""
+    if not head_html:
+        return 0, 0
+    m = _VIEWPORT_RE.search(head_html)
+    if not m:
+        return 0, 0
+    width = height = 0
+    for token in m.group(1).split(","):
+        token = token.strip()
+        if token.startswith("width="):
+            try:
+                width = int(re.sub(r"[^0-9]", "", token.split("=", 1)[1]) or 0)
+            except ValueError:
+                pass
+        elif token.startswith("height="):
+            try:
+                height = int(re.sub(r"[^0-9]", "", token.split("=", 1)[1]) or 0)
+            except ValueError:
+                pass
+    return width, height
 
 
 _MEDIA_TYPES = {
     "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
     "gif": "image/gif", "webp": "image/webp", "svg": "image/svg+xml",
     "css": "text/css", "ttf": "font/ttf", "otf": "font/otf",
+    "woff": "font/woff", "woff2": "font/woff2",
 }
 
 

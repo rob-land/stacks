@@ -8,11 +8,26 @@ packaged as a Flatpak on top of the GNOME 50 SDK.
 
 - Discover Jellyfin servers on the local network (UDP broadcast and mDNS)
   or enter a server URL manually, then sign in with username + password.
-- Browse the books library from your Jellyfin server, search/filter, and
-  download books for offline reading.
+- Three browsing tabs once signed in: **Reading** (currently in-progress
+  books, sorted by most recently opened), **Authors** (alphabetical by
+  surname; tap an author to drill into their books in title order), and
+  **All** for the flat grid. Search filters every tab, case- and
+  accent-insensitive.
+- Library populates incrementally — the local cache paints first, then
+  pages of remote metadata stream in (200 books at a time) so even
+  thousand-book libraries stay responsive. Cover thumbnails prefetch
+  in the background.
+- Each book card sizes itself to its cover's natural aspect ratio
+  (portrait, square, or landscape — no cropping or letterboxing) and
+  carries a status badge: a checkmark for finished, a percentage for
+  in-progress.
 - Resume reading across devices: progress is stored locally in SQLite and
   pushed back to Jellyfin (`UserData.PlayedPercentage` plus a Finlit
   payload mirrored in `DisplayPreferences/finlit.annotations.<itemId>`).
+- Reader handles EPUB 2 and EPUB 3, including fixed-layout EPUB 3 (the
+  page is auto-scaled to fit its declared viewport). Linked CSS, inline
+  `<style>` blocks, `xlink:href` SVG references and webfonts are
+  preserved.
 - Highlight passages, attach notes, and place bookmarks. Annotations are
   also synced through the same DisplayPreferences blob so other Finlit
   installations can pick them up.
@@ -92,6 +107,21 @@ storage. Finlit therefore:
 
 If you need richer multi-user sync, swap `library/sync.py` for a custom
 backend.
+
+## Diagnosing a silent Flatpak failure
+
+App stdout/stderr are not piped through `flatpak run`, so a crash in the
+GUI looks like the app simply doing nothing. Two debugging hooks:
+
+- The root logger mirrors to a rotating file at
+  `~/.var/app/land.rob.Finlit/data/finlit/finlit.log`. Run with
+  `flatpak run --env=FINLIT_PROFILE=development land.rob.Finlit` to
+  capture DEBUG-level output (including outgoing Jellyfin HTTP traffic).
+- `--env=FINLIT_DEBUG_AUTOOPEN=<item-id-prefix>` reproduces the
+  open-book path without GTK pointer events: as soon as the library
+  finishes its first paint, the first downloaded book whose item id
+  starts with that prefix is clicked synthetically. Useful for
+  bisecting reader regressions.
 
 ## License
 

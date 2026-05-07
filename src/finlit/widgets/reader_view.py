@@ -16,20 +16,37 @@ from .dictionary_popover import DictionaryPopover
 
 log = logging.getLogger(__name__)
 
-READER_HTML = """
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<link rel="stylesheet" href="resource:///land/rob/Finlit/css/reader.css">
-</head>
-<body data-theme="light">
-<div id="content"></div>
-<script src="resource:///land/rob/Finlit/js/reader.js"></script>
-</body>
-</html>
-"""
+
+def _load_resource_text(path: str) -> str:
+    try:
+        data = Gio.resources_lookup_data(path, Gio.ResourceLookupFlags.NONE)
+    except Exception:
+        log.exception("Failed to load resource %s", path)
+        return ""
+    return data.get_data().decode("utf-8", errors="replace")
+
+
+def _build_reader_html() -> str:
+    # WebKitGTK does not resolve `resource://` URIs against GResource bundles
+    # the way GIO would; pulling the CSS/JS in via <link>/<script> tags would
+    # silently fail and leave the reader blank. Inline them at load time so
+    # the shell document is fully self-contained.
+    css = _load_resource_text("/land/rob/Finlit/css/reader.css")
+    js = _load_resource_text("/land/rob/Finlit/js/reader.js")
+    return (
+        "<!DOCTYPE html>\n"
+        "<html>\n"
+        "<head>\n"
+        "<meta charset=\"utf-8\">\n"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, user-scalable=no\">\n"
+        "<style>\n" + css + "\n</style>\n"
+        "</head>\n"
+        "<body data-theme=\"light\">\n"
+        "<div id=\"content\"></div>\n"
+        "<script>\n" + js + "\n</script>\n"
+        "</body>\n"
+        "</html>\n"
+    )
 
 
 @Gtk.Template(resource_path="/land/rob/Finlit/ui/reader.ui")
@@ -94,9 +111,11 @@ class FinlitReaderView(Adw.Bin):
         ucm.register_script_message_handler("finlit", None)
         ucm.connect("script-message-received", self._on_script_message)
 
-        self.webview = WebKit.WebView.new()
+        # In WebKit 6 (GNOME 50 SDK) the user content manager is a
+        # construct-only property, so it has to be passed at creation
+        # time — there's no `set_user_content_manager()` setter.
+        self.webview = WebKit.WebView(user_content_manager=ucm)
         self.webview.set_settings(settings)
-        self.webview.set_user_content_manager(ucm)
         self.webview.set_hexpand(True)
         self.webview.set_vexpand(True)
         self.webview.set_background_color(Gdk.RGBA(red=0, green=0, blue=0, alpha=0))
@@ -134,6 +153,7 @@ class FinlitReaderView(Adw.Bin):
     # Public ------------------------------------------------------------------------
 
     def load_book(self, book: LocalBook) -> None:
+        log.info("load_book: %s file=%s", book.item_id, book.file_path)
         self.book = book
         self.reader_title.set_title(book.title)
         if book.authors:
@@ -144,6 +164,8 @@ class FinlitReaderView(Adw.Bin):
             log.exception("Failed to open EPUB")
             self.window.show_toast(f"Could not open book: {exc}")
             return
+        log.info("EPUB parsed: %d chapters, fixed_layout=%s",
+                 len(self.parsed.chapters), self.parsed.fixed_layout)
         self._populate_toc()
         self._populate_bookmarks()
         self._populate_annotations()
@@ -152,7 +174,7 @@ class FinlitReaderView(Adw.Bin):
         start_chapter = max(0, min(start_chapter, len(self.parsed.chapters) - 1))
         scroll_y = 0
         self.webview.connect("load-changed", self._on_webview_load_changed)
-        self.webview.load_html(READER_HTML, "resource:///land/rob/Finlit/")
+        self.webview.load_html(_build_reader_html(), None)
         self._pending_chapter = start_chapter
         self._pending_scroll = scroll_y
 
@@ -161,12 +183,20 @@ class FinlitReaderView(Adw.Bin):
     def _on_script_message(self, _ucm, message) -> None:
         try:
             payload = json.loads(message.to_json(0))
+            # If the JS side stringified before posting, JSCValue.to_json
+            # gives us a JSON-encoded string and we need a second decode.
+            if isinstance(payload, str):
+                payload = json.loads(payload)
         except Exception:
             log.exception("Bad bridge message")
+            return
+        if not isinstance(payload, dict):
+            log.warning("unexpected bridge payload: %r", payload)
             return
         kind = payload.get("kind")
         data = payload.get("payload") or {}
         if kind == "ready":
+            log.info("reader JS ready; loading chapter %s", self._pending_chapter)
             self._push_settings_to_js()
             self._update_theme_in_js()
             self._load_chapter(self._pending_chapter, scroll_y=self._pending_scroll)
@@ -265,13 +295,21 @@ class FinlitReaderView(Adw.Bin):
         chapter = self.parsed.chapters[index]
         self.chapter_index = index
         highlights = [h.descriptor() for h in self.manager.highlights_for_chapter(self.book.item_id, index)]
+        # Prepend any inlined per-chapter <style> blocks so the original CSS
+        # carries through. The browser parses <style> tags inserted via
+        # innerHTML so this works even when injected after page load.
+        body_html = (chapter.head_html or "") + chapter.html
         opts = {
             "index": index,
             "count": len(self.parsed.chapters),
             "scrollY": scroll_y,
             "highlights": highlights,
+            "fixedLayout": bool(self.parsed.fixed_layout),
+            "viewportWidth": chapter.viewport_width,
+            "viewportHeight": chapter.viewport_height,
+            "spineProperties": chapter.properties,
         }
-        html_json = json.dumps(chapter.html)
+        html_json = json.dumps(body_html)
         opts_json = json.dumps(opts)
         self.webview.evaluate_javascript(
             f"window.finlit.loadChapter({html_json}, {opts_json});",

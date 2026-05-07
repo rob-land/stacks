@@ -84,3 +84,23 @@ mark.finlit-highlight[data-note="1"] {
 }
 
 ::selection { background: var(--finlit-highlight); color: inherit; }
+
+/* Fixed-layout EPUB3 (e.g. comics, photo books): the chapter is rendered at
+ * its declared viewport size and scaled to fit. Disable our reading-style
+ * margins/justify and let the original CSS drive the page. */
+body.finlit-fixed-layout {
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+body.finlit-fixed-layout #content {
+  max-width: none;
+  padding: 0;
+  margin: 0;
+}
+
+body.finlit-fixed-layout #content p {
+  text-align: inherit;
+}
