@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Install flatpak + flatpak-builder
         run: |
@@ -39,7 +39,7 @@ jobs:
             finlit-x86_64.flatpak land.rob.Finlit
 
       - name: Upload bundle as artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: finlit-x86_64-flatpak
           path: finlit-x86_64.flatpak
