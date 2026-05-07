@@ -7,4 +7,4 @@ widgets_sources = [
   'dictionary_popover.py',
 ]
 
-install_data(widgets_sources, install_dir: moduledir / 'widgets')
+python.install_sources(widgets_sources, subdir: 'finlit/widgets')

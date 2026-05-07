@@ -3,4 +3,4 @@ dictionary_sources = [
   'lookup.py',
 ]
 
-install_data(dictionary_sources, install_dir: moduledir / 'dictionary')
+python.install_sources(dictionary_sources, subdir: 'finlit/dictionary')

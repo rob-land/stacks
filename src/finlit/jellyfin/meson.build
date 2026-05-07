@@ -4,4 +4,4 @@ jellyfin_sources = [
   'discovery.py',
 ]
 
-install_data(jellyfin_sources, install_dir: moduledir / 'jellyfin')
+python.install_sources(jellyfin_sources, subdir: 'finlit/jellyfin')

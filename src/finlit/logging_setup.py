@@ -7,9 +7,12 @@ import os
 
 from gi.repository import GLib
 
+from .const import PROFILE
+
 
 def configure_logging() -> None:
-    level = logging.DEBUG if os.environ.get("FINLIT_PROFILE") == "development" else logging.INFO
+    profile = os.environ.get("FINLIT_PROFILE", PROFILE)
+    level = logging.DEBUG if profile == "development" else logging.INFO
     fmt = logging.Formatter(
         "%(asctime)s %(levelname)-7s %(name)s: %(message)s",
         datefmt="%H:%M:%S",

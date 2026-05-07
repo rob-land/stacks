@@ -27,10 +27,11 @@ from urllib.parse import urljoin
 
 import requests
 
+from ..const import VERSION as CLIENT_VERSION
+
 log = logging.getLogger(__name__)
 
 CLIENT_NAME = "Finlit"
-CLIENT_VERSION = os.environ.get("FINLIT_VERSION", "0.1.0")
 
 # Generous read timeout — Jellyfin libraries with many books and slow disks
 # can take a long time to enumerate, especially behind a reverse proxy.

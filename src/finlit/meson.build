@@ -1,19 +1,16 @@
-conf = configuration_data()
-conf.set('PYTHON', py_installation.full_path())
-conf.set('VERSION', meson.project_version())
-conf.set('localedir', localedir)
-conf.set('pkgdatadir', pkgdatadir)
-conf.set('moduledir', moduledir)
-conf.set('app_id', application_id)
-conf.set('profile', get_option('profile'))
-
 configure_file(
-  input: 'finlit.in',
-  output: 'finlit',
+  input:        'finlit.in',
+  output:       'finlit',
   configuration: conf,
-  install: true,
-  install_dir: bindir,
+  install:      true,
+  install_dir:  bindir,
   install_mode: 'r-xr-xr-x',
+)
+
+const_py = configure_file(
+  input:         'const.py.in',
+  output:        'const.py',
+  configuration: py_conf,
 )
 
 finlit_sources = [
@@ -26,7 +23,7 @@ finlit_sources = [
   'logging_setup.py',
 ]
 
-install_data(finlit_sources, install_dir: moduledir)
+python.install_sources(finlit_sources + [const_py], subdir: 'finlit')
 
 subdir('jellyfin')
 subdir('library')

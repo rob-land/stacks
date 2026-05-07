@@ -29,7 +29,7 @@
   <url type="homepage">https://github.com/rob-land/finlit</url>
   <url type="bugtracker">https://github.com/rob-land/finlit/issues</url>
   <url type="vcs-browser">https://github.com/rob-land/finlit</url>
-  <developer id="io.github.robland">
+  <developer id="land.rob">
     <name>The Finlit Contributors</name>
   </developer>
   <translation type="gettext">finlit</translation>

@@ -7,4 +7,4 @@ library_sources = [
   'sync.py',
 ]
 
-install_data(library_sources, install_dir: moduledir / 'library')
+python.install_sources(library_sources, subdir: 'finlit/library')

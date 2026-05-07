@@ -3,4 +3,4 @@ annotations_sources = [
   'controller.py',
 ]
 
-install_data(annotations_sources, install_dir: moduledir / 'annotations')
+python.install_sources(annotations_sources, subdir: 'finlit/annotations')

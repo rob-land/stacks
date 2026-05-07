@@ -3,4 +3,4 @@ reader_sources = [
   'epub.py',
 ]
 
-install_data(reader_sources, install_dir: moduledir / 'reader')
+python.install_sources(reader_sources, subdir: 'finlit/reader')

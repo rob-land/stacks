@@ -8,17 +8,9 @@ import gettext
 import locale
 
 VERSION = '@VERSION@'
-PKGDATADIR = '@pkgdatadir@'
-MODULEDIR = '@moduledir@'
-LOCALEDIR = '@localedir@'
-APP_ID = '@app_id@'
-PROFILE = '@profile@'
-
-sys.path.insert(1, os.path.dirname(MODULEDIR))
-os.environ.setdefault('FINLIT_PKGDATADIR', PKGDATADIR)
-os.environ.setdefault('FINLIT_VERSION', VERSION)
-os.environ.setdefault('FINLIT_APP_ID', APP_ID)
-os.environ.setdefault('FINLIT_PROFILE', PROFILE)
+PKGDATADIR = '@PKGDATADIR@'
+LOCALEDIR = '@LOCALEDIR@'
+APP_ID = '@APP_ID@'
 
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 
