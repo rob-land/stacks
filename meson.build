@@ -41,12 +41,17 @@ py_conf.set_quoted('PKGDATADIR', pkgdatadir)
 py_conf.set_quoted('LOCALEDIR',  localedir)
 py_conf.set_quoted('PROFILE',    get_option('profile'))
 
+# Build-time dep checks for host installs. The actual runtime floor is
+# enforced by the Flatpak manifest (org.gnome.Platform//50, libadwaita
+# 1.8+, pygobject 3.54+) — these versions are picked to match Ubuntu
+# 24.04 LTS so CI runners can configure successfully. Code-level features
+# (e.g. Adw.Spinner from 1.6) only resolve at runtime inside the Flatpak.
 dependency('glib-2.0',      version: '>= 2.78')
 dependency('gio-2.0',       version: '>= 2.78')
 dependency('gtk4',          version: '>= 4.14')
-dependency('libadwaita-1',  version: '>= 1.6')
+dependency('libadwaita-1',  version: '>= 1.5')
 dependency('webkitgtk-6.0', version: '>= 2.44')
-dependency('pygobject-3.0', version: '>= 3.50')
+dependency('pygobject-3.0', version: '>= 3.48')
 
 subdir('data')
 subdir('src')
