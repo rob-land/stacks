@@ -7,7 +7,7 @@ devices, backed by a [Jellyfin](https://jellyfin.org) server. Users
 sign in to a Jellyfin instance, browse the books library, download for
 offline reading, and read with annotations and dictionary lookups.
 
-App ID: `land.rob.Finlit`. License: GPL-3.0-or-later.
+App ID: `land.rob.finlit`. License: GPL-3.0-or-later.
 
 Written entirely by Claude. PRs welcome.
 
@@ -37,7 +37,7 @@ modules; the launcher (`<project>.in`) is the single declaration site.
 - **Build system**: Meson + Ninja (with `meson_options.txt` `profile`
   for dev vs release builds)
 - **Packaging**: Flatpak (manifest:
-  `build-aux/flatpak/land.rob.Finlit.json`), GNOME 50 SDK
+  `build-aux/flatpak/land.rob.finlit.json`), GNOME 50 SDK
 - **Storage**: SQLite for local library, secrets via libsecret
 - **Sync**: Jellyfin `UserData.PlayedPercentage` for progress, plus a
   Finlit JSON payload mirrored in
@@ -89,9 +89,9 @@ meson install -C _build
 flatpak install --user org.gnome.Sdk//50 org.gnome.Platform//50
 
 flatpak-builder --user --install --force-clean _flatpak \
-    build-aux/flatpak/land.rob.Finlit.json
+    build-aux/flatpak/land.rob.finlit.json
 
-flatpak run land.rob.Finlit
+flatpak run land.rob.finlit
 ```
 
 Refresh `python3-deps` checksums with `flatpak-pip-generator` after
@@ -106,9 +106,9 @@ regenerated for the build to succeed.
   inside a WebKit WebView; treat the WebKit bridge as the API boundary.
 - `finlit.in` is processed by Meson at build time to produce the launch
   script with real install paths.
-- GSettings schema: `land.rob.Finlit.gschema.xml` — used for
+- GSettings schema: `land.rob.finlit.gschema.xml` — used for
   reader styling, theme pin, and last server.
-- App-id is `land.rob.Finlit` (matches the user's other GNOME
+- App-id is `land.rob.finlit` (matches the user's other GNOME
   projects). Earlier metadata used `io.github.robland.Finlit`; if you
   see that string anywhere, it is stale and should be updated.
 
@@ -132,7 +132,7 @@ regenerated for the build to succeed.
      gives the Python side a JSON-encoded string — post the dict
      directly and `json.loads(message.to_json(0))` once.
 - App stdout is lost inside the Flatpak. The root logger mirrors to
-  `~/.var/app/land.rob.Finlit/data/finlit/finlit.log` (rotating);
+  `~/.var/app/land.rob.finlit/data/finlit/finlit.log` (rotating);
   `--env=FINLIT_PROFILE=development` switches to DEBUG, and
   `--env=FINLIT_DEBUG_AUTOOPEN=<id-prefix>` synthetically clicks the
   first downloaded book matching the prefix.

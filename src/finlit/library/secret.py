@@ -15,7 +15,7 @@ except (ImportError, ValueError):  # pragma: no cover
     Secret = None
     _AVAILABLE = False
 
-SCHEMA_NAME = "land.rob.Finlit.JellyfinToken"
+SCHEMA_NAME = "land.rob.finlit.JellyfinToken"
 
 
 def _schema():  # pragma: no cover - depends on libsecret

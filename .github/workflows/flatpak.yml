@@ -31,12 +31,12 @@ jobs:
       - name: Build flatpak (x86_64)
         run: |
           flatpak-builder --user --repo=repo --force-clean _flatpak \
-            build-aux/flatpak/land.rob.Finlit.json
+            build-aux/flatpak/land.rob.finlit.json
 
       - name: Bundle
         run: |
           flatpak build-bundle --arch=x86_64 repo \
-            finlit-x86_64.flatpak land.rob.Finlit
+            finlit-x86_64.flatpak land.rob.finlit
 
       - name: Upload bundle as artifact
         uses: actions/upload-artifact@v7

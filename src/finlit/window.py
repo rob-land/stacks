@@ -15,7 +15,7 @@ from .widgets.reader_view import FinlitReaderView
 log = logging.getLogger(__name__)
 
 
-@Gtk.Template(resource_path="/land/rob/Finlit/ui/window.ui")
+@Gtk.Template(resource_path="/land/rob/finlit/ui/window.ui")
 class FinlitWindow(Adw.ApplicationWindow):
     __gtype_name__ = "FinlitWindow"
 
@@ -98,7 +98,7 @@ class FinlitWindow(Adw.ApplicationWindow):
 
     def _install_help_overlay(self) -> None:
         builder = Gtk.Builder.new_from_resource(
-            "/land/rob/Finlit/ui/help-overlay.ui"
+            "/land/rob/finlit/ui/help-overlay.ui"
         )
         overlay = builder.get_object("help_overlay")
         self.set_help_overlay(overlay)

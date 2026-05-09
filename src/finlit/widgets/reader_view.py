@@ -31,8 +31,8 @@ def _build_reader_html() -> str:
     # the way GIO would; pulling the CSS/JS in via <link>/<script> tags would
     # silently fail and leave the reader blank. Inline them at load time so
     # the shell document is fully self-contained.
-    css = _load_resource_text("/land/rob/Finlit/css/reader.css")
-    js = _load_resource_text("/land/rob/Finlit/js/reader.js")
+    css = _load_resource_text("/land/rob/finlit/css/reader.css")
+    js = _load_resource_text("/land/rob/finlit/js/reader.js")
     return (
         "<!DOCTYPE html>\n"
         "<html>\n"
@@ -49,7 +49,7 @@ def _build_reader_html() -> str:
     )
 
 
-@Gtk.Template(resource_path="/land/rob/Finlit/ui/reader.ui")
+@Gtk.Template(resource_path="/land/rob/finlit/ui/reader.ui")
 class FinlitReaderView(Adw.Bin):
     __gtype_name__ = "FinlitReaderView"
 

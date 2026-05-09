@@ -121,8 +121,8 @@ App stdout/stderr are not piped through `flatpak run`, so a crash in the
 GUI looks like the app simply doing nothing. Two debugging hooks:
 
 - The root logger mirrors to a rotating file at
-  `~/.var/app/land.rob.Finlit/data/finlit/finlit.log`. Run with
-  `flatpak run --env=FINLIT_PROFILE=development land.rob.Finlit` to
+  `~/.var/app/land.rob.finlit/data/finlit/finlit.log`. Run with
+  `flatpak run --env=FINLIT_PROFILE=development land.rob.finlit` to
   capture DEBUG-level output (including outgoing Jellyfin HTTP traffic).
 - `--env=FINLIT_DEBUG_AUTOOPEN=<item-id-prefix>` reproduces the
   open-book path without GTK pointer events: as soon as the library

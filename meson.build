@@ -13,7 +13,7 @@ if not python.found()
   error('No valid python3 installation found')
 endif
 
-application_id = 'land.rob.Finlit'
+application_id = 'land.rob.finlit'
 
 prefix     = get_option('prefix')
 bindir     = prefix / get_option('bindir')

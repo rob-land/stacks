@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/land/rob/Finlit">
+  <gresource prefix="/land/rob/finlit">
     <file preprocess="xml-stripblanks" compressed="true">ui/window.ui</file>
     <file preprocess="xml-stripblanks" compressed="true">ui/preferences.ui</file>
     <file preprocess="xml-stripblanks" compressed="true">ui/login.ui</file>

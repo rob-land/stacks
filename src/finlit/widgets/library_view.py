@@ -28,7 +28,7 @@ from .book_card import BookCard
 log = logging.getLogger(__name__)
 
 
-@Gtk.Template(resource_path="/land/rob/Finlit/ui/library.ui")
+@Gtk.Template(resource_path="/land/rob/finlit/ui/library.ui")
 class FinlitLibraryView(Adw.Bin):
     __gtype_name__ = "FinlitLibraryView"
 
