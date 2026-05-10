@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="stacks">
+  <enum id="land.rob.stacks.ColorScheme">
+    <value nick="follow-system" value="0"/>
+    <value nick="force-light" value="1"/>
+    <value nick="force-dark" value="2"/>
+  </enum>
+  <schema path="/land/rob/stacks/" id="land.rob.stacks">
+    <key name="window-width" type="i">
+      <default>900</default>
+      <summary>Default window width</summary>
+    </key>
+    <key name="window-height" type="i">
+      <default>700</default>
+      <summary>Default window height</summary>
+    </key>
+    <key name="window-maximized" type="b">
+      <default>false</default>
+      <summary>Default window maximized behaviour</summary>
+    </key>
+    <key name="color-scheme" enum="land.rob.stacks.ColorScheme">
+      <default>'follow-system'</default>
+      <summary>Application color scheme</summary>
+      <description>Whether to follow the system theme or force light or dark.</description>
+    </key>
+    <key name="font-family" type="s">
+      <default>'serif'</default>
+      <summary>Reader font family</summary>
+    </key>
+    <key name="font-size" type="i">
+      <default>18</default>
+      <summary>Reader font size in pixels</summary>
+    </key>
+    <key name="line-height" type="d">
+      <default>1.6</default>
+      <summary>Reader line height multiplier</summary>
+    </key>
+    <key name="page-margin" type="i">
+      <default>32</default>
+      <summary>Reader page margin in pixels</summary>
+    </key>
+    <key name="server-url" type="s">
+      <default>''</default>
+      <summary>Last connected Jellyfin server URL</summary>
+    </key>
+    <key name="server-name" type="s">
+      <default>''</default>
+      <summary>Last connected Jellyfin server name</summary>
+    </key>
+    <key name="user-id" type="s">
+      <default>''</default>
+      <summary>Authenticated Jellyfin user ID</summary>
+    </key>
+    <key name="username" type="s">
+      <default>''</default>
+      <summary>Authenticated Jellyfin username</summary>
+    </key>
+    <key name="device-id" type="s">
+      <default>''</default>
+      <summary>Persistent device id used for Jellyfin auth</summary>
+    </key>
+    <key name="dictionary-source" type="s">
+      <default>'wiktionary'</default>
+      <summary>Source used for word lookups</summary>
+      <description>One of "wiktionary" or "dictionaryapi".</description>
+    </key>
+  </schema>
+</schemalist>

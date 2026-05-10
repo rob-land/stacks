@@ -31,16 +31,16 @@ jobs:
       - name: Build flatpak (x86_64)
         run: |
           flatpak-builder --user --repo=repo --force-clean _flatpak \
-            build-aux/flatpak/land.rob.finlit.json
+            build-aux/flatpak/land.rob.stacks.json
 
       - name: Bundle
         run: |
           flatpak build-bundle --arch=x86_64 repo \
-            finlit-x86_64.flatpak land.rob.finlit
+            stacks-x86_64.flatpak land.rob.stacks
 
       - name: Upload bundle as artifact
         uses: actions/upload-artifact@v7
         with:
-          name: finlit-x86_64-flatpak
-          path: finlit-x86_64.flatpak
+          name: stacks-x86_64-flatpak
+          path: stacks-x86_64.flatpak
           retention-days: 30

@@ -1,5 +1,5 @@
 project(
-  'finlit',
+  'stacks',
   version: '0.1.0',
   meson_version: '>= 1.0.0',
   license: 'GPL-3.0-or-later',
@@ -13,7 +13,7 @@ if not python.found()
   error('No valid python3 installation found')
 endif
 
-application_id = 'land.rob.finlit'
+application_id = 'land.rob.stacks'
 
 prefix     = get_option('prefix')
 bindir     = prefix / get_option('bindir')

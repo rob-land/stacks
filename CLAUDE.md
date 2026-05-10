@@ -1,4 +1,4 @@
-# Finlit — CLAUDE.md
+# Stacks — CLAUDE.md
 
 ## What this project is
 
@@ -7,7 +7,7 @@ devices, backed by a [Jellyfin](https://jellyfin.org) server. Users
 sign in to a Jellyfin instance, browse the books library, download for
 offline reading, and read with annotations and dictionary lookups.
 
-App ID: `land.rob.finlit`. License: GPL-3.0-or-later.
+App ID: `land.rob.stacks`. License: GPL-3.0-or-later.
 
 Written entirely by Claude. PRs welcome.
 
@@ -21,7 +21,7 @@ Read [`STYLE_GUIDE.md`](STYLE_GUIDE.md) first when touching any of:
 - Imports — especially `import gi` / `gi.require_version`
 - New launcher / `.in` substitution targets
 
-The five-project unification (banter, clicker, finlit, jamjar, tonic)
+The five-project unification (banter, clicker, stacks, jamjar, tonic)
 established conventions that drift easily from intuition. The recurring
 slip is reintroducing per-file `gi.require_version` blocks in new
 modules; the launcher (`<project>.in`) is the single declaration site.
@@ -37,11 +37,11 @@ modules; the launcher (`<project>.in`) is the single declaration site.
 - **Build system**: Meson + Ninja (with `meson_options.txt` `profile`
   for dev vs release builds)
 - **Packaging**: Flatpak (manifest:
-  `build-aux/flatpak/land.rob.finlit.json`), GNOME 50 SDK
+  `build-aux/flatpak/land.rob.stacks.json`), GNOME 50 SDK
 - **Storage**: SQLite for local library, secrets via libsecret
 - **Sync**: Jellyfin `UserData.PlayedPercentage` for progress, plus a
-  Finlit JSON payload mirrored in
-  `DisplayPreferences/finlit.annotations.<itemId>` per book.
+  Stacks JSON payload mirrored in
+  `DisplayPreferences/stacks.annotations.<itemId>` per book.
 
 ## Python dependencies (runtime)
 
@@ -59,7 +59,7 @@ src/
 ├── preferences.py
 ├── settings.py             GSettings wrapper
 ├── logging_setup.py
-├── finlit.in               Launcher script (processed by Meson)
+├── stacks.in               Launcher script (processed by Meson)
 ├── jellyfin/               Jellyfin REST client + discovery (UDP / mDNS)
 ├── library/                Local library, SQLite, sync, libsecret bridge
 ├── reader/                 EPUB parsing, document model
@@ -89,9 +89,9 @@ meson install -C _build
 flatpak install --user org.gnome.Sdk//50 org.gnome.Platform//50
 
 flatpak-builder --user --install --force-clean _flatpak \
-    build-aux/flatpak/land.rob.finlit.json
+    build-aux/flatpak/land.rob.stacks.json
 
-flatpak run land.rob.finlit
+flatpak run land.rob.stacks
 ```
 
 Refresh `python3-deps` checksums with `flatpak-pip-generator` after
@@ -104,12 +104,12 @@ regenerated for the build to succeed.
   `.ui` at build time and bundled via GResource. Keep logic in Python,
   layout in `.blp`. The reader-page surface itself is HTML/CSS/JS
   inside a WebKit WebView; treat the WebKit bridge as the API boundary.
-- `finlit.in` is processed by Meson at build time to produce the launch
+- `stacks.in` is processed by Meson at build time to produce the launch
   script with real install paths.
-- GSettings schema: `land.rob.finlit.gschema.xml` — used for
+- GSettings schema: `land.rob.stacks.gschema.xml` — used for
   reader styling, theme pin, and last server.
-- App-id is `land.rob.finlit` (matches the user's other GNOME
-  projects). Earlier metadata used `io.github.robland.Finlit`; if you
+- App-id is `land.rob.stacks` (matches the user's other GNOME
+  projects). Earlier metadata used `io.github.robland.Stacks`; if you
   see that string anywhere, it is stale and should be updated.
 
 ## Things to watch out for
@@ -132,9 +132,9 @@ regenerated for the build to succeed.
      gives the Python side a JSON-encoded string — post the dict
      directly and `json.loads(message.to_json(0))` once.
 - App stdout is lost inside the Flatpak. The root logger mirrors to
-  `~/.var/app/land.rob.finlit/data/finlit/finlit.log` (rotating);
-  `--env=FINLIT_PROFILE=development` switches to DEBUG, and
-  `--env=FINLIT_DEBUG_AUTOOPEN=<id-prefix>` synthetically clicks the
+  `~/.var/app/land.rob.stacks/data/stacks/stacks.log` (rotating);
+  `--env=STACKS_PROFILE=development` switches to DEBUG, and
+  `--env=STACKS_DEBUG_AUTOOPEN=<id-prefix>` synthetically clicks the
   first downloaded book matching the prefix.
 - Big libraries (1000+ books) require chunked rendering of the All
   grid — building every `BookCard` in a single synchronous loop pegs

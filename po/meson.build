@@ -1,1 +1,1 @@
-i18n.gettext('finlit', preset: 'glib')
+i18n.gettext('stacks', preset: 'glib')

@@ -1,6 +1,6 @@
-// Finlit reader runtime. Runs inside the WebKitWebView that displays book
+// Stacks reader runtime. Runs inside the WebKitWebView that displays book
 // content. Communicates with the GTK side through the
-// `window.webkit.messageHandlers.finlit.postMessage(...)` channel.
+// `window.webkit.messageHandlers.stacks.postMessage(...)` channel.
 (function () {
   "use strict";
 
@@ -9,12 +9,12 @@
     // (it sees a primitive and JSON-encodes it). Posting the dict directly
     // gives the Python side a proper JSON object on first parse.
     try {
-      window.webkit.messageHandlers.finlit.postMessage({
+      window.webkit.messageHandlers.stacks.postMessage({
         kind,
         payload: payload || {},
       });
     } catch (e) {
-      console.error("finlit bridge error", e);
+      console.error("stacks bridge error", e);
     }
   };
 
@@ -33,10 +33,10 @@
   function applySettings(s) {
     Object.assign(state.settings, s);
     const r = root();
-    r.style.setProperty("--finlit-font-family", state.settings.fontFamily);
-    r.style.setProperty("--finlit-font-size", state.settings.fontSize + "px");
-    r.style.setProperty("--finlit-line-height", String(state.settings.lineHeight));
-    r.style.setProperty("--finlit-page-margin", state.settings.pageMargin + "px");
+    r.style.setProperty("--stacks-font-family", state.settings.fontFamily);
+    r.style.setProperty("--stacks-font-size", state.settings.fontSize + "px");
+    r.style.setProperty("--stacks-line-height", String(state.settings.lineHeight));
+    r.style.setProperty("--stacks-page-margin", state.settings.pageMargin + "px");
   }
 
   function applyTheme(theme) {
@@ -98,7 +98,7 @@
     const range = rangeFromDescriptor(descriptor);
     if (!range) return;
     const span = document.createElement("mark");
-    span.className = "finlit-highlight";
+    span.className = "stacks-highlight";
     span.dataset.id = descriptor.id || "";
     if (descriptor.color) span.dataset.color = descriptor.color;
     if (descriptor.note) span.dataset.note = "1";
@@ -267,14 +267,14 @@
     const fixed = !!opts.fixedLayout;
     const w = opts.viewportWidth | 0;
     const h = opts.viewportHeight | 0;
-    document.body.classList.toggle("finlit-fixed-layout", fixed);
+    document.body.classList.toggle("stacks-fixed-layout", fixed);
     if (!fixed || w <= 0 || h <= 0) {
-      document.body.style.removeProperty("--finlit-page-w");
-      document.body.style.removeProperty("--finlit-page-h");
+      document.body.style.removeProperty("--stacks-page-w");
+      document.body.style.removeProperty("--stacks-page-h");
       return;
     }
-    document.body.style.setProperty("--finlit-page-w", w + "px");
-    document.body.style.setProperty("--finlit-page-h", h + "px");
+    document.body.style.setProperty("--stacks-page-w", w + "px");
+    document.body.style.setProperty("--stacks-page-h", h + "px");
     const content = document.getElementById("content");
     const fit = () => {
       const scale = Math.min(window.innerWidth / w, window.innerHeight / h);
@@ -297,7 +297,7 @@
   // Public API invoked by the GTK side via runJavascript(). EPUB content
   // comes from a local file the user explicitly downloaded, so the inner
   // markup is treated as trusted within this sandboxed WebView.
-  window.finlit = {
+  window.stacks = {
     loadChapter(html, opts) {
       const content = document.getElementById("content");
       resetContentTransform(content);
@@ -315,7 +315,7 @@
     setTheme: applyTheme,
     addHighlight(descriptor) { paintHighlight(descriptor); },
     removeHighlight(id) {
-      document.querySelectorAll('mark.finlit-highlight[data-id="' + id + '"]').forEach((node) => {
+      document.querySelectorAll('mark.stacks-highlight[data-id="' + id + '"]').forEach((node) => {
         const parent = node.parentNode;
         while (node.firstChild) parent.insertBefore(node.firstChild, node);
         parent.removeChild(node);

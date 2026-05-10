@@ -1,11 +1,11 @@
 using Gtk 4.0;
 using Adw 1;
 
-template $FinlitLibraryView: Adw.Bin {
+template $StacksLibraryView: Adw.Bin {
   child: Adw.NavigationView nav_view {
     Adw.NavigationPage root_page {
       tag: "root";
-      title: _("Finlit");
+      title: _("Stacks");
 
       child: Adw.ToolbarView {
         [top]
@@ -179,7 +179,7 @@ template $FinlitLibraryView: Adw.Bin {
                 name: "empty";
 
                 child: Adw.StatusPage {
-                  icon-name: "land.rob.finlit-symbolic";
+                  icon-name: "land.rob.stacks-symbolic";
                   title: _("Your library is empty");
                   description: _("Add some books on your Jellyfin server, then refresh.");
                 };
@@ -250,7 +250,7 @@ menu primary_menu {
     }
 
     item {
-      label: _("_About Finlit");
+      label: _("_About Stacks");
       action: "app.about";
     }
   }

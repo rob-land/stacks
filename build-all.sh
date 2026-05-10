@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build-all.sh — build Finlit flatpak bundles for x86_64 and aarch64.
+# build-all.sh — build Stacks flatpak bundles for x86_64 and aarch64.
 #
 # Usage:
 #   ./build-all.sh                  # build both arches, write bundles
@@ -8,8 +8,8 @@
 #   ./build-all.sh --install        # also install host-arch bundle (--user)
 #
 # Outputs:
-#   finlit-x86_64.flatpak
-#   finlit-aarch64.flatpak
+#   stacks-x86_64.flatpak
+#   stacks-aarch64.flatpak
 
 set -euo pipefail
 
@@ -91,19 +91,19 @@ mkdir -p repo
 # ── Build + bundle each arch ──────────────────────────────────────────────
 for arch in "${ARCHES[@]}"; do
     builddir="_flatpak_${arch}"
-    bundle="finlit-${arch}.flatpak"
+    bundle="stacks-${arch}.flatpak"
     echo
-    echo "==== Building Finlit for ${arch} ===="
+    echo "==== Building Stacks for ${arch} ===="
     flatpak-builder --arch="$arch" --repo=repo --force-clean \
-        "$builddir" build-aux/flatpak/land.rob.finlit.json
+        "$builddir" build-aux/flatpak/land.rob.stacks.json
     echo "==== Bundling ${bundle} ===="
-    flatpak build-bundle --arch="$arch" repo "$bundle" land.rob.finlit
+    flatpak build-bundle --arch="$arch" repo "$bundle" land.rob.stacks
     ls -lh "$bundle"
 done
 
 # ── Optional: install the host-arch bundle ────────────────────────────────
 if $INSTALL; then
-    bundle="finlit-${HOST_ARCH}.flatpak"
+    bundle="stacks-${HOST_ARCH}.flatpak"
     if [[ -f "$bundle" ]]; then
         echo
         echo "==== Installing $bundle ===="

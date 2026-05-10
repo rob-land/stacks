@@ -1,0 +1,38 @@
+#!@PYTHON@
+# -*- coding: utf-8 -*-
+
+import os
+import sys
+import signal
+import gettext
+import locale
+
+VERSION = '@VERSION@'
+PKGDATADIR = '@PKGDATADIR@'
+LOCALEDIR = '@LOCALEDIR@'
+APP_ID = '@APP_ID@'
+
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+try:
+    locale.bindtextdomain('stacks', LOCALEDIR)
+    locale.textdomain('stacks')
+except (AttributeError, locale.Error):
+    pass
+gettext.bindtextdomain('stacks', LOCALEDIR)
+gettext.textdomain('stacks')
+
+import gi  # noqa: E402
+gi.require_version('Gtk', '4.0')
+gi.require_version('Adw', '1')
+gi.require_version('WebKit', '6.0')
+gi.require_version('Soup', '3.0')
+
+from gi.repository import Gio  # noqa: E402
+
+resource = Gio.Resource.load(os.path.join(PKGDATADIR, APP_ID + '.gresource'))
+Gio.Resource._register(resource)
+
+from stacks import main  # noqa: E402
+
+sys.exit(main.main(VERSION))

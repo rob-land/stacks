@@ -1,7 +1,7 @@
 using Gtk 4.0;
 using Adw 1;
 
-template $FinlitPreferencesWindow: Adw.PreferencesDialog {
+template $StacksPreferencesWindow: Adw.PreferencesDialog {
   title: _("Preferences");
 
   Adw.PreferencesPage {
@@ -13,7 +13,7 @@ template $FinlitPreferencesWindow: Adw.PreferencesDialog {
 
       Adw.ComboRow color_scheme_row {
         title: _("Color scheme");
-        subtitle: _("Follow the system, or pick one for Finlit");
+        subtitle: _("Follow the system, or pick one for Stacks");
 
         model: StringList {
           strings [

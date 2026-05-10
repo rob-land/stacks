@@ -1,7 +1,7 @@
 # Project Style Guide
 
 Conventions Claude follows for native GNOME / Phosh apps in this
-collection (banter, clicker, finlit, jamjar, tonic). Drop this file
+collection (banter, clicker, stacks, jamjar, tonic). Drop this file
 into a new project alongside `CLAUDE.md` so Claude follows the same
 patterns from day one.
 
@@ -15,7 +15,7 @@ patterns from day one.
   technically validate. Use the lowercase form in every metadata
   file and code path. Do not use reverse-DNS forms like
   `io.github.<user>.<App>`.
-- **Project name** in lowercase: `clicker`, `finlit`, etc. — used as
+- **Project name** in lowercase: `clicker`, `stacks`, etc. — used as
   the Python package name, the launcher script name, the systemd /
   Flatpak `command:` value, AND the app id's final component (so the
   app id and project name share the same casing).

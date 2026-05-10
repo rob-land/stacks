@@ -3,5 +3,5 @@ option(
   type: 'combo',
   choices: ['default', 'development'],
   value: 'default',
-  description: 'The build profile for Finlit. One of "default" or "development".'
+  description: 'The build profile for Stacks. One of "default" or "development".'
 )

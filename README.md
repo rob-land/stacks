@@ -1,4 +1,4 @@
-# Finlit
+# Stacks
 
 An adaptive ebook reader for the GNOME desktop and Phosh-based mobile devices,
 backed by [Jellyfin](https://jellyfin.org). Built with GTK4 and libadwaita,
@@ -22,19 +22,19 @@ packaged as a Flatpak on top of the GNOME 50 SDK.
   carries a status badge: a checkmark for finished, a percentage for
   in-progress.
 - Resume reading across devices: progress is stored locally in SQLite and
-  pushed back to Jellyfin (`UserData.PlayedPercentage` plus a Finlit
-  payload mirrored in `DisplayPreferences/finlit.annotations.<itemId>`).
+  pushed back to Jellyfin (`UserData.PlayedPercentage` plus a Stacks
+  payload mirrored in `DisplayPreferences/stacks.annotations.<itemId>`).
 - Reader handles EPUB 2 and EPUB 3, including fixed-layout EPUB 3 (the
   page is auto-scaled to fit its declared viewport). Linked CSS, inline
   `<style>` blocks, `xlink:href` SVG references and webfonts are
   preserved.
 - Highlight passages, attach notes, and place bookmarks. Annotations are
-  also synced through the same DisplayPreferences blob so other Finlit
+  also synced through the same DisplayPreferences blob so other Stacks
   installations can pick them up.
 - Long-press a word (or double-click on desktop) to look up a definition
   via Wiktionary or [DictionaryAPI.dev](https://dictionaryapi.dev/).
 - Adaptive UI down to 360 px wide for Phosh.
-- Follow the system light/dark theme, or pin Finlit to light or dark in
+- Follow the system light/dark theme, or pin Stacks to light or dark in
   Preferences. Reader text styling, font, line-height and margins are
   configurable.
 
@@ -48,7 +48,7 @@ packaged as a Flatpak on top of the GNOME 50 SDK.
 ## Layout
 
 ```
-finlit/
+stacks/
 ├── meson.build                 -- top-level Meson definition
 ├── meson_options.txt
 ├── build-aux/flatpak/          -- Flatpak manifest (GNOME 50 SDK)
@@ -59,7 +59,7 @@ finlit/
 │   └── icons/
 ├── po/                         -- translation infrastructure
 └── src/                        -- Python source
-    ├── finlit.in               -- entry script (configured by Meson)
+    ├── stacks.in               -- entry script (configured by Meson)
     ├── application.py          -- AdwApplication
     ├── window.py
     ├── preferences.py
@@ -103,14 +103,14 @@ doesn't need a Rust toolchain for `cryptography` etc.
 ## Notes on the sync protocol
 
 Jellyfin doesn't expose a first-class API for arbitrary annotation
-storage. Finlit therefore:
+storage. Stacks therefore:
 
 1. Uses `POST /Sessions/Playing/Progress` to update the "currently
    reading" indicator and `Users/{user}/Items/{item}/UserData` to keep
    `PlayedPercentage` in lockstep with the reader.
 2. Uploads a JSON blob of highlights/bookmarks/notes to a custom
-   `DisplayPreferences/finlit.annotations.<itemId>` namespace per book.
-   Other Finlit clients can read it back and re-hydrate annotations.
+   `DisplayPreferences/stacks.annotations.<itemId>` namespace per book.
+   Other Stacks clients can read it back and re-hydrate annotations.
 
 If you need richer multi-user sync, swap `library/sync.py` for a custom
 backend.
@@ -121,10 +121,10 @@ App stdout/stderr are not piped through `flatpak run`, so a crash in the
 GUI looks like the app simply doing nothing. Two debugging hooks:
 
 - The root logger mirrors to a rotating file at
-  `~/.var/app/land.rob.finlit/data/finlit/finlit.log`. Run with
-  `flatpak run --env=FINLIT_PROFILE=development land.rob.finlit` to
+  `~/.var/app/land.rob.stacks/data/stacks/stacks.log`. Run with
+  `flatpak run --env=STACKS_PROFILE=development land.rob.stacks` to
   capture DEBUG-level output (including outgoing Jellyfin HTTP traffic).
-- `--env=FINLIT_DEBUG_AUTOOPEN=<item-id-prefix>` reproduces the
+- `--env=STACKS_DEBUG_AUTOOPEN=<item-id-prefix>` reproduces the
   open-book path without GTK pointer events: as soon as the library
   finishes its first paint, the first downloaded book whose item id
   starts with that prefix is clicked synthetically. Useful for

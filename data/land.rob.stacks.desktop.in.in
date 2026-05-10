@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=Stacks
+GenericName=Ebook Reader
+Comment=Read books from your Jellyfin library
+Exec=stacks %U
+Icon=@app-id@
+Terminal=false
+Type=Application
+Categories=GTK;Office;Viewer;Literature;
+Keywords=ebook;epub;reader;jellyfin;books;
+StartupNotify=true
+MimeType=application/epub+zip;
+X-Purism-FormFactor=Workstation;Mobile;
+X-GNOME-UsesNotifications=true

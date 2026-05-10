@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bookA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3f6f8f"/>
+      <stop offset="1" stop-color="#244a64"/>
+    </linearGradient>
+    <linearGradient id="bookB" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c98148"/>
+      <stop offset="1" stop-color="#7d4a22"/>
+    </linearGradient>
+    <linearGradient id="bookC" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cdb375"/>
+      <stop offset="1" stop-color="#8a6f3d"/>
+    </linearGradient>
+    <linearGradient id="pages" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbf3df"/>
+      <stop offset="1" stop-color="#e3d3a8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Bottom book: tan, widest, slight left lean. Each book is a cover
+       rect with a thin page edge along the bottom and end-caps to read
+       as a closed spine. -->
+  <g transform="rotate(-3 64 100)">
+    <rect x="14"  y="92"  width="100" height="20" rx="3" fill="url(#bookC)"/>
+    <rect x="16"  y="108" width="96"  height="3"        fill="url(#pages)"/>
+    <rect x="22"  y="98"  width="2"   height="9"        fill="#5a4422" opacity="0.55"/>
+    <rect x="100" y="98"  width="2"   height="9"        fill="#5a4422" opacity="0.55"/>
+    <rect x="34"  y="100" width="42"  height="3" rx="1.5" fill="#fbf3df" opacity="0.7"/>
+  </g>
+
+  <!-- Middle book: brown, slight right lean. -->
+  <g transform="rotate(2.5 64 70)">
+    <rect x="20" y="60" width="88" height="22" rx="3" fill="url(#bookB)"/>
+    <rect x="22" y="78" width="84" height="3"        fill="url(#pages)"/>
+    <rect x="28" y="66" width="2"  height="11"       fill="#3a2515" opacity="0.55"/>
+    <rect x="98" y="66" width="2"  height="11"       fill="#3a2515" opacity="0.55"/>
+    <rect x="38" y="68" width="36" height="3" rx="1.5" fill="#fbf3df" opacity="0.65"/>
+    <rect x="38" y="74" width="22" height="2" rx="1"   fill="#fbf3df" opacity="0.5"/>
+  </g>
+
+  <!-- Top book: blue, narrowest, slight left lean. -->
+  <g transform="rotate(-1.5 64 38)">
+    <rect x="26" y="28" width="76" height="22" rx="3" fill="url(#bookA)"/>
+    <rect x="28" y="46" width="72" height="3"        fill="url(#pages)"/>
+    <rect x="34" y="34" width="2"  height="11"       fill="#162a3a" opacity="0.6"/>
+    <rect x="92" y="34" width="2"  height="11"       fill="#162a3a" opacity="0.6"/>
+    <rect x="44" y="36" width="34" height="3" rx="1.5" fill="#fbf3df" opacity="0.7"/>
+    <rect x="44" y="42" width="20" height="2" rx="1"   fill="#fbf3df" opacity="0.5"/>
+  </g>
+
+  <!-- Soft ground shadow under the stack. -->
+  <ellipse cx="64" cy="118" rx="46" ry="3" fill="#000" opacity="0.18"/>
+</svg>
