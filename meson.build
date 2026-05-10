@@ -51,6 +51,7 @@ dependency('pygobject-3.0', version: '>= 3.50')
 subdir('data')
 subdir('src')
 subdir('po')
+subdir('tests')
 
 gnome.post_install(
   glib_compile_schemas: true,
