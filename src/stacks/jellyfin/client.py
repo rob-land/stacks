@@ -113,6 +113,62 @@ class JellyfinClient:
         self.user_id = data["User"]["Id"]
         self._refresh_auth_header()
 
+    # Quick Connect ------------------------------------------------------------------
+    #
+    # Three-step flow: ``initiate`` returns a short code; the user opens their
+    # Jellyfin dashboard (or another already-signed-in client) and types it in;
+    # we poll ``check_state`` until ``Authenticated`` flips true; then
+    # ``authenticate_with_quick_connect`` swaps the secret for an access token.
+
+    def quick_connect_enabled(self) -> bool:
+        url = urljoin(self.base_url + "/", "QuickConnect/Enabled")
+        response = self.session.get(url, timeout=10)
+        if response.status_code == 404:
+            return False
+        _raise_for_status(response)
+        try:
+            return bool(response.json())
+        except ValueError:
+            return response.text.strip().lower() == "true"
+
+    def quick_connect_initiate(self) -> dict:
+        url = urljoin(self.base_url + "/", "QuickConnect/Initiate")
+        response = self.session.post(url, timeout=15)
+        if response.status_code == 401:
+            raise JellyfinAuthError("Server rejected Quick Connect request")
+        if response.status_code == 404 or response.status_code == 501:
+            raise JellyfinError("Quick Connect is not enabled on this server")
+        if response.status_code != 200:
+            raise JellyfinError(
+                f"Quick Connect initiation failed ({response.status_code})"
+            )
+        return response.json() or {}
+
+    def quick_connect_check_state(self, secret: str) -> dict:
+        url = urljoin(self.base_url + "/", "QuickConnect/Connect")
+        response = self.session.get(url, params={"Secret": secret}, timeout=15)
+        if response.status_code == 404:
+            raise JellyfinError("Quick Connect request expired or was cancelled")
+        _raise_for_status(response)
+        return response.json() or {}
+
+    def authenticate_with_quick_connect(self, secret: str) -> dict:
+        """Finish the Quick Connect flow. Returns the ``User`` object from the
+        server (with ``Id``, ``Name``, etc.) so callers can persist the
+        signed-in username without an extra round-trip."""
+        url = urljoin(self.base_url + "/", "Users/AuthenticateWithQuickConnect")
+        response = self.session.post(url, json={"Secret": secret}, timeout=15)
+        if response.status_code != 200:
+            raise JellyfinError(
+                f"Quick Connect authentication failed ({response.status_code})"
+            )
+        data = response.json()
+        self.token = data["AccessToken"]
+        user = data.get("User") or {}
+        self.user_id = user.get("Id")
+        self._refresh_auth_header()
+        return user
+
     def logout(self) -> None:
         if not self.token:
             return

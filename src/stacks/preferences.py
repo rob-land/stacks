@@ -50,8 +50,8 @@ class StacksPreferencesWindow(Adw.PreferencesDialog):
         )
         self.dictionary_source_row.connect("notify::selected", self._on_dictionary_changed)
 
-        self.server_row.set_subtitle(self.settings.server_url or "—")
-        self.account_row.set_subtitle(self.settings.username or "—")
+        self.server_row.set_subtitle(GLib.markup_escape_text(self.settings.server_url or "—"))
+        self.account_row.set_subtitle(GLib.markup_escape_text(self.settings.username or "—"))
         self.sign_out_button.connect("clicked", self._on_sign_out_clicked)
 
     def _select_combo(self, row: Adw.ComboRow, value: str) -> None:

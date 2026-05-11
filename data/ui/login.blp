@@ -70,6 +70,69 @@ template $StacksLoginView: Adw.Bin {
           ]
         }
 
+        Button quick_connect_button {
+          label: _("Use Quick Connect");
+          margin-top: 6;
+          halign: center;
+
+          styles [
+            "pill",
+          ]
+        }
+
+        Box quick_connect_box {
+          orientation: vertical;
+          margin-top: 12;
+          spacing: 6;
+          halign: center;
+          visible: false;
+
+          Label {
+            label: _("Enter this code on your Jellyfin server:");
+            halign: center;
+
+            styles [
+              "dim-label",
+            ]
+          }
+
+          Label quick_connect_code_label {
+            halign: center;
+            selectable: true;
+
+            styles [
+              "title-1",
+              "monospace",
+            ]
+          }
+
+          Box {
+            halign: center;
+            spacing: 6;
+            margin-top: 6;
+
+            Spinner quick_connect_spinner {
+              spinning: true;
+            }
+
+            Label quick_connect_status_label {
+              label: _("Waiting for approval…");
+
+              styles [
+                "dim-label",
+              ]
+            }
+
+            Button quick_connect_cancel_button {
+              label: _("Cancel");
+
+              styles [
+                "flat",
+              ]
+            }
+          }
+        }
+
         Label status_label {
           margin-top: 12;
           halign: center;

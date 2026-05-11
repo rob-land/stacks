@@ -391,7 +391,10 @@ class StacksReaderView(Adw.Bin):
 
         def add(entries, depth=0):
             for entry in entries:
-                row = Adw.ActionRow(title=entry.title, activatable=True)
+                row = Adw.ActionRow(
+                    title=GLib.markup_escape_text(entry.title or ""),
+                    activatable=True,
+                )
                 if depth:
                     row.set_margin_start(12 * depth)
                 row.connect("activated", lambda *_, e=entry: self._jump_to_toc(e))
@@ -412,7 +415,8 @@ class StacksReaderView(Adw.Bin):
         if not self.book:
             return
         for bm in self.manager.bookmarks(self.book.item_id):
-            row = Adw.ActionRow(title=bm.label or f"Chapter {bm.chapter_index + 1}",
+            label = bm.label or f"Chapter {bm.chapter_index + 1}"
+            row = Adw.ActionRow(title=GLib.markup_escape_text(label),
                                 subtitle=f"Position {bm.scroll_y}", activatable=True)
             delete = Gtk.Button.new_from_icon_name("user-trash-symbolic")
             delete.add_css_class("flat")
@@ -436,9 +440,10 @@ class StacksReaderView(Adw.Bin):
             return
         for highlight in self.manager.all_highlights(self.book.item_id):
             text_preview = highlight.text.strip().replace("\n", " ")[:80]
+            subtitle = highlight.note or f"Chapter {highlight.chapter_index + 1}"
             row = Adw.ActionRow(
-                title=text_preview or "(empty)",
-                subtitle=highlight.note or f"Chapter {highlight.chapter_index + 1}",
+                title=GLib.markup_escape_text(text_preview or "(empty)"),
+                subtitle=GLib.markup_escape_text(subtitle),
                 activatable=True,
             )
             edit = Gtk.Button.new_from_icon_name("document-edit-symbolic")
