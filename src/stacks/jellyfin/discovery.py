@@ -48,6 +48,9 @@ class ServerDiscovery:
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
+        # Long-running daemon (UDP listen + zeroconf browse loop) —
+        # kept as a dedicated thread, not submitted to the shared
+        # BackgroundRunner pool which is sized for one-shot work.
         if self._thread and self._thread.is_alive():
             return
         self._thread = threading.Thread(target=self._run, name="jellyfin-discovery", daemon=True)

@@ -17,6 +17,7 @@ import logging
 import threading
 from typing import Iterable
 
+from ..async_utils import run_in_background
 from ..jellyfin.client import JellyfinClient
 from .database import Database
 from .models import Bookmark, Highlight, ReadingProgress
@@ -34,8 +35,7 @@ class SyncEngine:
         self._client = client
 
     def schedule(self) -> None:
-        thread = threading.Thread(target=self._run, name="stacks-sync", daemon=True)
-        thread.start()
+        run_in_background(self._run)
 
     def _run(self) -> None:
         if self._client is None:

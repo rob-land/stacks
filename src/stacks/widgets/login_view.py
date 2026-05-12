@@ -7,11 +7,11 @@ primary auth path; "Use a password instead" reveals the password form.
 from __future__ import annotations
 
 import logging
-import threading
 from typing import Optional
 
 from gi.repository import Adw, Gdk, GLib, GObject, Gtk
 
+from ..async_utils import run_in_background
 from ..jellyfin.client import JellyfinAuthError, JellyfinClient, JellyfinError
 from ..jellyfin.discovery import DiscoveredServer, ServerDiscovery
 from ..settings import Settings
@@ -168,12 +168,7 @@ class StacksLoginView(Adw.Bin):
         self.qc_error.set_visible(False)
         self.qc_retry.set_visible(False)
         self.quick_connect_code.set_label("------")
-        threading.Thread(
-            target=self._do_quick_connect_initiate,
-            args=(url,),
-            daemon=True,
-            name="stacks-quick-connect",
-        ).start()
+        run_in_background(lambda: self._do_quick_connect_initiate(url))
 
     def _do_quick_connect_initiate(self, url: str) -> None:
         try:
@@ -210,12 +205,9 @@ class StacksLoginView(Adw.Bin):
     def _poll_quick_connect(self) -> bool:
         if self._qc_cancelled or self._qc_client is None or not self._qc_secret:
             return False
-        threading.Thread(
-            target=self._do_quick_connect_check,
-            args=(self._qc_client, self._qc_secret),
-            daemon=True,
-            name="stacks-quick-connect-poll",
-        ).start()
+        client = self._qc_client
+        secret = self._qc_secret
+        run_in_background(lambda: self._do_quick_connect_check(client, secret))
         return True
 
     def _do_quick_connect_check(self, client: JellyfinClient, secret: str) -> None:
@@ -281,12 +273,7 @@ class StacksLoginView(Adw.Bin):
             return
         self._set_password_inputs_sensitive(False)
         self.password_error.set_visible(False)
-        threading.Thread(
-            target=self._do_password_login,
-            args=(url, username, password),
-            daemon=True,
-            name="stacks-login",
-        ).start()
+        run_in_background(lambda: self._do_password_login(url, username, password))
 
     def _do_password_login(self, url: str, username: str, password: str) -> None:
         try:

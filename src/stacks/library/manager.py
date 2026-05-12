@@ -11,6 +11,7 @@ from typing import Callable, List, Optional, Sequence
 
 from gi.repository import GLib
 
+from ..async_utils import run_in_background
 from ..jellyfin.client import JellyfinAuthError, JellyfinBook, JellyfinClient
 from ..settings import Settings, user_cache_dir, user_data_dir
 from .database import Database
@@ -125,7 +126,7 @@ class LibraryManager:
                 log.exception("Failed to fetch remote books")
                 GLib.idle_add(lambda exc=exc: callback(None, exc))
 
-        threading.Thread(target=worker, daemon=True, name="stacks-list-books").start()
+        run_in_background(worker)
 
     def fetch_remote_books_paginated_async(
         self,
@@ -156,7 +157,7 @@ class LibraryManager:
                 log.exception("Failed to fetch remote books")
                 GLib.idle_add(lambda exc=exc: on_done(exc))
 
-        threading.Thread(target=worker, daemon=True, name="stacks-list-books").start()
+        run_in_background(worker)
 
     # Cover prefetch -----------------------------------------------------------------
 
@@ -253,7 +254,7 @@ class LibraryManager:
                 if on_done:
                     GLib.idle_add(lambda exc=exc: on_done(exc))
 
-        threading.Thread(target=worker, daemon=True, name="stacks-download").start()
+        run_in_background(worker)
 
     def import_local(self, path: str) -> Optional[LocalBook]:
         if not os.path.isfile(path):

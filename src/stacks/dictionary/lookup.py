@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import logging
-import threading
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional
 from urllib.parse import quote
@@ -19,6 +18,7 @@ from urllib.request import Request, urlopen
 
 from gi.repository import GLib
 
+from ..async_utils import run_in_background
 from ..settings import Settings
 
 log = logging.getLogger(__name__)
@@ -55,7 +55,7 @@ def lookup_async(word: str, on_done: Callable[[Optional[Definition], Optional[Ex
             log.exception("Dictionary lookup failed")
             GLib.idle_add(lambda exc=exc: on_done(None, exc))
 
-    threading.Thread(target=worker, daemon=True, name="stacks-dict").start()
+    run_in_background(worker)
 
 
 def _http_get_json(url: str, timeout: float = 10) -> dict:
