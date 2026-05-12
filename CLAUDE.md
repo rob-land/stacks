@@ -112,6 +112,61 @@ regenerated for the build to succeed.
   projects). Earlier metadata used `io.github.robland.Stacks`; if you
   see that string anywhere, it is stale and should be updated.
 
+## Reader navigation & layout
+
+The reader has two layout modes and several page-turn surfaces. They
+all funnel through the same JS API so Python doesn't need to know the
+mode.
+
+**Modes** (selected by `body[data-eink="1"]` + `body.stacks-paginated`,
+both driven from `window.stacks.setEInk` in `data/js/reader.js`):
+
+- **Continuous** (default) — chapter is a vertically scrolling document.
+  `goNext`/`goPrev` use `window.scrollBy({behavior: "smooth"})`. Page
+  height = `window.innerHeight - 16`.
+- **Paginated** (engaged when `e-ink-mode` GSetting is on, except for
+  fixed-layout EPUBs which keep their own viewport). `#content` becomes
+  a CSS-columns container with `column-width: calc(100vw - 2*margin)`
+  and `column-gap: calc(2*margin)`. `goNext`/`goPrev` set
+  `#content.scrollLeft` to `pageIndex * window.innerWidth`. The math
+  makes each visible page render as `margin + column + margin`.
+
+**Page-turn surfaces** (all call `goNext`/`goPrev` in `data/js/reader.js`):
+
+- Keyboard: Right / Space / PageDown — Left / Backspace / PageUp.
+- Edge tap / click: leftmost or rightmost ~18% of the viewport (min
+  48 px). Skipped when text is selected or the target is a link /
+  button / `mark.stacks-highlight`. Double-clicks fall through to the
+  define-word handler.
+- Horizontal touch swipe: ≥60 px and >1.5× horizontal-to-vertical
+  ratio.
+- Toolbar Prev/Next buttons (`reader.blp`) call into
+  `window.stacks.pageNext`/`pagePrev` so they too do one-page navigation;
+  they used to jump whole chapters.
+
+**Cross-chapter rollover:** when `goNext`/`goPrev` hit the chapter
+boundary, JS emits a `navigate` bridge message; Python's
+`_on_script_message` calls `_page_next`/`_page_prev` which load the
+neighbouring chapter via `_load_chapter`.
+
+**Resume / position anchors:** `chapter_percent` (0-100) in the
+`ReadingProgress` row is the canonical, layout-agnostic anchor.
+`_load_chapter` forwards it as `opts.chapterPercent`; the JS translates
+it into a page index (paginated) or scroll-Y (continuous). Bookmarks
+still persist a raw `scroll_y` and so behave as chapter-level jumps in
+paginated mode — fix on the to-do list. When adding any new
+"jump-to" feature, prefer `chapter_percent` (or a node-path
+descriptor) over a raw page index, because page count depends on
+viewport / font / margin.
+
+**E-ink overrides** (CSS `body[data-eink="1"]` block, plus a couple of
+toggles on the Python side): pure-`#fff`/`#000` palette, `scroll-behavior: auto`,
+`transition`/`animation: none`, `caret-color: transparent`, highlight
+colors collapsed to bottom-border stroke styles (solid/dashed/dotted/
+double for yellow/green/blue/pink). Python disables WebKit's smooth
+scrolling and switches the selection-toolbar `Revealer` to
+`RevealerTransitionType.NONE`.
+
 ## Things to watch out for
 
 - The Jellyfin "annotations" sync abuses `DisplayPreferences` — Jellyfin
