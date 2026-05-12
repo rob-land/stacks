@@ -74,6 +74,14 @@ class Settings:
     def dictionary_source(self, value: str) -> None:
         self.gsettings.set_string("dictionary-source", value)
 
+    @property
+    def e_ink_mode(self) -> bool:
+        return self.gsettings.get_boolean("e-ink-mode")
+
+    @e_ink_mode.setter
+    def e_ink_mode(self, value: bool) -> None:
+        self.gsettings.set_boolean("e-ink-mode", bool(value))
+
     # Server / account
     @property
     def server_url(self) -> str:

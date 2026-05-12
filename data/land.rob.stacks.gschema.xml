@@ -64,5 +64,10 @@
       <summary>Source used for word lookups</summary>
       <description>One of "wiktionary" or "dictionaryapi".</description>
     </key>
+    <key name="e-ink-mode" type="b">
+      <default>false</default>
+      <summary>Optimize the reader for an e-ink display</summary>
+      <description>Disables animations and smooth scrolling, maximizes contrast, and differentiates highlights with patterns instead of colors.</description>
+    </key>
   </schema>
 </schemalist>

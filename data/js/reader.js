@@ -26,7 +26,12 @@
     pendingHighlights: [],
     pendingBookmarks: [],
     settings: { fontFamily: "serif", fontSize: 18, lineHeight: 1.6, pageMargin: 32 },
+    eInk: false,
   };
+
+  function scrollBehavior() {
+    return state.eInk ? "auto" : "smooth";
+  }
 
   const root = () => document.documentElement;
 
@@ -189,14 +194,56 @@
     }
   }
 
+  // Track the initial touch position so touchend can decide between
+  // "tap" (edge-zone page turn), "swipe" (horizontal page turn) and
+  // "scroll" (let the browser handle vertical motion).
+  let touchStart = null;
+
   document.addEventListener("touchstart", (e) => {
-    if (e.touches.length !== 1) return;
+    if (e.touches.length !== 1) { touchStart = null; return; }
     const t = e.touches[0];
+    touchStart = { x: t.clientX, y: t.clientY, time: Date.now() };
     handleLongPressStart(t.clientX, t.clientY);
   }, { passive: true });
-  document.addEventListener("touchmove", cancelLongPress, { passive: true });
-  document.addEventListener("touchend", cancelLongPress, { passive: true });
-  document.addEventListener("touchcancel", cancelLongPress, { passive: true });
+
+  document.addEventListener("touchmove", (e) => {
+    cancelLongPress();
+    if (!touchStart || !e.touches[0]) return;
+    const dx = e.touches[0].clientX - touchStart.x;
+    const dy = e.touches[0].clientY - touchStart.y;
+    // Once vertical motion dominates we know the user is scrolling, not
+    // swiping; drop the start so touchend won't fire a page turn.
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) touchStart = null;
+  }, { passive: true });
+
+  document.addEventListener("touchend", (e) => {
+    cancelLongPress();
+    const start = touchStart;
+    touchStart = null;
+    if (!start) return;
+    const t = (e.changedTouches && e.changedTouches[0]) || null;
+    if (!t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    const dt = Date.now() - start.time;
+    if (dt > 600) return;
+    // Horizontal swipe: distinctly sideways travel.
+    if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (!hasActiveSelection()) {
+        if (dx < 0) goNext(); else goPrev();
+      }
+      return;
+    }
+    // Edge tap: a near-stationary touch in the left/right edge zone.
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 350) {
+      maybeEdgeTap(t.clientX, t.target);
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchcancel", () => {
+    cancelLongPress();
+    touchStart = null;
+  }, { passive: true });
 
   // Mouse: a 600ms hold of the right button counts as a long-press, while
   // double-click triggers a quick lookup of the clicked word.
@@ -208,6 +255,27 @@
 
   // Page navigation: keyboard arrows scroll one viewport at a time and
   // request next/prev chapter at the boundary.
+  const EDGE_TAP_RATIO = 0.18;
+
+  function hasActiveSelection() {
+    const sel = window.getSelection();
+    return !!(sel && sel.rangeCount > 0 && !sel.isCollapsed);
+  }
+
+  function isInteractiveTarget(target) {
+    if (!target || target.nodeType !== Node.ELEMENT_NODE) return false;
+    return !!target.closest("a, button, input, textarea, select, mark.stacks-highlight, [data-stacks-no-page]");
+  }
+
+  function maybeEdgeTap(clientX, target) {
+    if (hasActiveSelection() || isInteractiveTarget(target)) return false;
+    const w = window.innerWidth || 1;
+    const edge = Math.max(48, w * EDGE_TAP_RATIO);
+    if (clientX <= edge) { goPrev(); return true; }
+    if (clientX >= w - edge) { goNext(); return true; }
+    return false;
+  }
+
   function pageHeight() { return window.innerHeight - 16; }
   function atTop() { return window.scrollY <= 0; }
   function atBottom() {
@@ -218,7 +286,7 @@
     if (atBottom()) {
       send("navigate", { direction: "next-chapter" });
     } else {
-      window.scrollBy({ top: pageHeight(), behavior: "smooth" });
+      window.scrollBy({ top: pageHeight(), behavior: scrollBehavior() });
       reportProgress();
     }
   }
@@ -227,10 +295,21 @@
     if (atTop()) {
       send("navigate", { direction: "prev-chapter" });
     } else {
-      window.scrollBy({ top: -pageHeight(), behavior: "smooth" });
+      window.scrollBy({ top: -pageHeight(), behavior: scrollBehavior() });
       reportProgress();
     }
   }
+
+  // Edge-tap with a mouse / trackpad. Touch is handled in the touchend
+  // path above so we can tell a tap from a scroll-swipe; here we just
+  // catch bare clicks for desktop pointer users.
+  document.addEventListener("click", (e) => {
+    if (e.detail > 1) return; // double-click etc. are reserved for define-word
+    if (maybeEdgeTap(e.clientX, e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
@@ -313,6 +392,12 @@
     },
     setSettings: applySettings,
     setTheme: applyTheme,
+    setEInk(enabled) {
+      state.eInk = !!enabled;
+      document.body.dataset.eink = state.eInk ? "1" : "0";
+    },
+    pageNext: goNext,
+    pagePrev: goPrev,
     addHighlight(descriptor) { paintHighlight(descriptor); },
     removeHighlight(id) {
       document.querySelectorAll('mark.stacks-highlight[data-id="' + id + '"]').forEach((node) => {
@@ -325,7 +410,7 @@
       const range = rangeFromDescriptor(descriptor);
       if (!range) return;
       const rect = range.getBoundingClientRect();
-      window.scrollTo({ top: window.scrollY + rect.top - 80, behavior: "smooth" });
+      window.scrollTo({ top: window.scrollY + rect.top - 80, behavior: scrollBehavior() });
     },
     getCurrentLocation() {
       const path = pathFor(document.elementFromPoint(window.innerWidth / 2, 24) || document.body);

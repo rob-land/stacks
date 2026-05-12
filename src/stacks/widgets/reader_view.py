@@ -104,8 +104,9 @@ class StacksReaderView(Adw.Bin):
         settings = WebKit.Settings.new()
         settings.set_javascript_can_open_windows_automatically(False)
         settings.set_enable_developer_extras(True)
-        settings.set_enable_smooth_scrolling(True)
+        settings.set_enable_smooth_scrolling(not self.settings.e_ink_mode)
         settings.set_enable_back_forward_navigation_gestures(False)
+        self._webkit_settings = settings
 
         ucm = WebKit.UserContentManager.new()
         ucm.register_script_message_handler("stacks", None)
@@ -123,8 +124,8 @@ class StacksReaderView(Adw.Bin):
 
     def _wire_buttons(self) -> None:
         self.back_button.connect("clicked", lambda *_: self.emit("back"))
-        self.next_button.connect("clicked", lambda *_: self._page_next())
-        self.prev_button.connect("clicked", lambda *_: self._page_prev())
+        self.next_button.connect("clicked", lambda *_: self._page_forward())
+        self.prev_button.connect("clicked", lambda *_: self._page_backward())
         self.progress_adjustment.connect("value-changed", self._on_progress_dragged)
 
         self.highlight_button.connect("clicked", lambda *_: self._action("highlight"))
@@ -149,6 +150,7 @@ class StacksReaderView(Adw.Bin):
         for key in ("font-family", "font-size", "line-height", "page-margin"):
             self.settings.connect(key, self._push_settings_to_js)
         self.settings.connect("color-scheme", self._update_theme_in_js)
+        self.settings.connect("e-ink-mode", self._apply_e_ink_mode)
 
     # Public ------------------------------------------------------------------------
 
@@ -199,6 +201,7 @@ class StacksReaderView(Adw.Bin):
             log.info("reader JS ready; loading chapter %s", self._pending_chapter)
             self._push_settings_to_js()
             self._update_theme_in_js()
+            self._apply_e_ink_mode()
             self._load_chapter(self._pending_chapter, scroll_y=self._pending_scroll)
         elif kind == "chapter-loaded":
             self.chapter_index = int(data.get("index", 0))
@@ -316,6 +319,21 @@ class StacksReaderView(Adw.Bin):
             -1, None, None, None, None, None,
         )
 
+    def _page_forward(self) -> None:
+        # Page = one viewport. The JS side handles cross-chapter rollover
+        # by emitting a `navigate` message at the chapter boundary, which
+        # round-trips back through `_on_script_message` → `_page_next`.
+        self.webview.evaluate_javascript(
+            "window.stacks && window.stacks.pageNext && window.stacks.pageNext();",
+            -1, None, None, None, None, None,
+        )
+
+    def _page_backward(self) -> None:
+        self.webview.evaluate_javascript(
+            "window.stacks && window.stacks.pagePrev && window.stacks.pagePrev();",
+            -1, None, None, None, None, None,
+        )
+
     def _page_next(self) -> None:
         if not self.parsed:
             return
@@ -358,6 +376,21 @@ class StacksReaderView(Adw.Bin):
         }
         self.webview.evaluate_javascript(
             f"window.stacks && window.stacks.setSettings({json.dumps(settings)});",
+            -1, None, None, None, None, None,
+        )
+
+    def _apply_e_ink_mode(self, *_args) -> None:
+        enabled = self.settings.e_ink_mode
+        # WebKit's smooth-scroll setting is sticky for the life of the
+        # view, so keep it in sync when the toggle flips.
+        if hasattr(self, "_webkit_settings"):
+            self._webkit_settings.set_enable_smooth_scrolling(not enabled)
+        # The selection toolbar reveals with a slide-up animation that
+        # repaints on every frame — kill it on e-ink.
+        transition = Gtk.RevealerTransitionType.NONE if enabled else Gtk.RevealerTransitionType.SLIDE_UP
+        self.selection_revealer.set_transition_type(transition)
+        self.webview.evaluate_javascript(
+            f"window.stacks && window.stacks.setEInk && window.stacks.setEInk({'true' if enabled else 'false'});",
             -1, None, None, None, None, None,
         )
 

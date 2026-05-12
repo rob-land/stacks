@@ -104,3 +104,55 @@ body.stacks-fixed-layout #content {
 body.stacks-fixed-layout #content p {
   text-align: inherit;
 }
+
+/* E-ink mode: maximize contrast, kill smooth scroll / animations /
+ * caret blink, and differentiate highlights with strokes instead of
+ * fills (which all dither to indistinguishable grays). */
+body[data-eink="1"] {
+  --stacks-bg: #ffffff;
+  --stacks-fg: #000000;
+  --stacks-accent: #000000;
+  --stacks-highlight: transparent;
+  caret-color: transparent;
+}
+
+body[data-eink="1"],
+body[data-eink="1"] * {
+  scroll-behavior: auto !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+body[data-eink="1"] #content a {
+  text-decoration: underline;
+}
+
+body[data-eink="1"] mark.stacks-highlight {
+  background: transparent;
+  border-bottom: 2px solid #000;
+  padding-bottom: 1px;
+}
+
+body[data-eink="1"] mark.stacks-highlight[data-color="yellow"] {
+  border-bottom-style: solid;
+}
+body[data-eink="1"] mark.stacks-highlight[data-color="green"] {
+  border-bottom-style: dashed;
+}
+body[data-eink="1"] mark.stacks-highlight[data-color="blue"] {
+  border-bottom-style: dotted;
+}
+body[data-eink="1"] mark.stacks-highlight[data-color="pink"] {
+  border-bottom-style: double;
+  border-bottom-width: 3px;
+}
+
+body[data-eink="1"] mark.stacks-highlight[data-note="1"] {
+  outline: 1px solid #000;
+  outline-offset: 1px;
+}
+
+body[data-eink="1"] ::selection {
+  background: #000;
+  color: #fff;
+}

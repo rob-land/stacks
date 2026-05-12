@@ -79,6 +79,15 @@ template $StacksPreferencesWindow: Adw.PreferencesDialog {
         };
       }
     }
+
+    Adw.PreferencesGroup {
+      title: _("Display");
+
+      Adw.SwitchRow e_ink_row {
+        title: _("E-ink display");
+        subtitle: _("Disable animations, maximize contrast, and use patterned highlights");
+      }
+    }
   }
 
   Adw.PreferencesPage {
