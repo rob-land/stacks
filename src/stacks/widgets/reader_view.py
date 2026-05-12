@@ -174,11 +174,12 @@ class StacksReaderView(Adw.Bin):
         progress = self.manager.load_progress(book.item_id)
         start_chapter = progress.chapter_index if progress else 0
         start_chapter = max(0, min(start_chapter, len(self.parsed.chapters) - 1))
-        scroll_y = 0
+        start_pct = progress.chapter_percent if progress else 0.0
         self.webview.connect("load-changed", self._on_webview_load_changed)
         self.webview.load_html(_build_reader_html(), None)
         self._pending_chapter = start_chapter
-        self._pending_scroll = scroll_y
+        self._pending_scroll = 0
+        self._pending_chapter_pct = start_pct
 
     # JS bridge -----------------------------------------------------------------------
 
@@ -202,7 +203,11 @@ class StacksReaderView(Adw.Bin):
             self._push_settings_to_js()
             self._update_theme_in_js()
             self._apply_e_ink_mode()
-            self._load_chapter(self._pending_chapter, scroll_y=self._pending_scroll)
+            self._load_chapter(
+                self._pending_chapter,
+                scroll_y=self._pending_scroll,
+                chapter_pct=self._pending_chapter_pct,
+            )
         elif kind == "chapter-loaded":
             self.chapter_index = int(data.get("index", 0))
         elif kind == "selection-changed":
@@ -291,7 +296,7 @@ class StacksReaderView(Adw.Bin):
 
     # Chapter rendering --------------------------------------------------------------
 
-    def _load_chapter(self, index: int, *, scroll_y: int = 0) -> None:
+    def _load_chapter(self, index: int, *, scroll_y: int = 0, chapter_pct: float = 0.0) -> None:
         if not self.parsed:
             return
         index = max(0, min(index, len(self.parsed.chapters) - 1))
@@ -306,6 +311,7 @@ class StacksReaderView(Adw.Bin):
             "index": index,
             "count": len(self.parsed.chapters),
             "scrollY": scroll_y,
+            "chapterPercent": float(chapter_pct),
             "highlights": highlights,
             "fixedLayout": bool(self.parsed.fixed_layout),
             "viewportWidth": chapter.viewport_width,

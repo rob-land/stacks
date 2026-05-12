@@ -194,14 +194,32 @@ body.stacks-paginated #content h4 {
   break-after: avoid;
 }
 
-body.stacks-paginated #content figure,
 body.stacks-paginated #content blockquote,
 body.stacks-paginated #content pre,
-body.stacks-paginated #content table,
-body.stacks-paginated #content img {
+body.stacks-paginated #content table {
   break-inside: avoid;
 }
 
-body.stacks-paginated #content img {
+/* Images and figures: cap to a single page. The general rule already sets
+ * `max-width: 100%` + `height: auto`; combined with max-height, the
+ * browser preserves aspect ratio and obeys whichever constraint binds
+ * first. The 2em subtraction in max-height accounts for the 1em
+ * vertical margin on each side from the general `#content img` rule. */
+body.stacks-paginated #content img,
+body.stacks-paginated #content svg {
+  max-width: 100%;
+  max-height: calc(100vh - 2 * var(--stacks-page-margin) - 2em);
+  break-inside: avoid;
+}
+
+body.stacks-paginated #content figure {
+  break-inside: avoid;
   max-height: calc(100vh - 2 * var(--stacks-page-margin));
+  overflow: hidden;
+  margin-block: 0.5em;
+}
+
+body.stacks-paginated #content figure img,
+body.stacks-paginated #content figure svg {
+  max-height: calc(100vh - 2 * var(--stacks-page-margin) - 3em);
 }

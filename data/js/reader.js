@@ -449,13 +449,23 @@
       state.chapterCount = opts.count || 1;
       applyFixedLayout(opts);
       applyLayoutMode();
+      // Resume position. `chapterPercent` (0-100) is the layout-agnostic
+      // anchor we persist; translate it to a page index in paginated mode
+      // and a scroll-Y in continuous mode. `scrollY` is still honored as
+      // an explicit override (used by bookmark jumps), but only in
+      // continuous mode where it's meaningful.
+      const pct = Math.max(0, Math.min(100, Number(opts.chapterPercent) || 0));
       if (isPaginated()) {
-        // In paginated mode opts.scrollY (a Y coordinate) doesn't map to
-        // a page; resume at the start of the chapter and let cross-chapter
-        // resume work through the saved chapter index.
-        content.scrollLeft = 0;
+        const last = Math.max(0, paginatedPageCount() - 1);
+        const target = Math.round((pct / 100) * last);
+        content.scrollLeft = target * pageWidth();
+      } else if (opts.scrollY) {
+        window.scrollTo(0, opts.scrollY);
+      } else if (pct > 0) {
+        const max = Math.max(0, document.body.scrollHeight - window.innerHeight);
+        window.scrollTo(0, Math.round((pct / 100) * max));
       } else {
-        window.scrollTo(0, opts.scrollY || 0);
+        window.scrollTo(0, 0);
       }
       (opts.highlights || []).forEach(paintHighlight);
       reportProgress();
