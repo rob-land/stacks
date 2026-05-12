@@ -1,11 +1,16 @@
-"""Login + server discovery screen."""
+"""Login screen — server discovery, Quick Connect, password fallback.
+
+Mirrors the structure of jamjar's login dialog: an `Adw.NavigationView`
+with three pages (servers / manual / auth). Quick Connect is the
+primary auth path; "Use a password instead" reveals the password form.
+"""
 from __future__ import annotations
 
 import logging
 import threading
 from typing import Optional
 
-from gi.repository import Adw, GLib, GObject, Gtk
+from gi.repository import Adw, Gdk, GLib, GObject, Gtk
 
 from ..jellyfin.client import JellyfinAuthError, JellyfinClient, JellyfinError
 from ..jellyfin.discovery import DiscoveredServer, ServerDiscovery
@@ -13,9 +18,6 @@ from ..settings import Settings
 
 log = logging.getLogger(__name__)
 
-# How often we ask the server whether the user has approved the Quick Connect
-# code yet. Jellyfin's reference clients poll every 3–5s; we sit at the lower
-# end so the UI feels responsive after the user enters the code.
 QUICK_CONNECT_POLL_INTERVAL_SECONDS = 3
 
 
@@ -27,141 +29,145 @@ class StacksLoginView(Adw.Bin):
         "authenticated": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
     }
 
-    servers_list: Gtk.ListBox = Gtk.Template.Child()
-    rescan_button: Gtk.Button = Gtk.Template.Child()
-    discovery_spinner: Gtk.Spinner = Gtk.Template.Child()
-    server_url_row: Adw.EntryRow = Gtk.Template.Child()
-    username_row: Adw.EntryRow = Gtk.Template.Child()
-    password_row: Adw.PasswordEntryRow = Gtk.Template.Child()
-    login_button: Gtk.Button = Gtk.Template.Child()
-    quick_connect_button: Gtk.Button = Gtk.Template.Child()
-    quick_connect_box: Gtk.Box = Gtk.Template.Child()
-    quick_connect_code_label: Gtk.Label = Gtk.Template.Child()
-    quick_connect_status_label: Gtk.Label = Gtk.Template.Child()
-    quick_connect_spinner: Gtk.Spinner = Gtk.Template.Child()
-    quick_connect_cancel_button: Gtk.Button = Gtk.Template.Child()
-    status_label: Gtk.Label = Gtk.Template.Child()
+    nav                  = Gtk.Template.Child()
+    discovery_status     = Gtk.Template.Child()
+    discovered_group     = Gtk.Template.Child()
+    rescan_row           = Gtk.Template.Child()
+    manual_row           = Gtk.Template.Child()
+    address_entry        = Gtk.Template.Child()
+    manual_continue      = Gtk.Template.Child()
+    quick_connect_view   = Gtk.Template.Child()
+    quick_connect_code   = Gtk.Template.Child()
+    quick_connect_copy   = Gtk.Template.Child()
+    qc_error             = Gtk.Template.Child()
+    qc_retry             = Gtk.Template.Child()
+    qc_status            = Gtk.Template.Child()
+    password_switch_row  = Gtk.Template.Child()
+    password_view        = Gtk.Template.Child()
+    username_entry       = Gtk.Template.Child()
+    password_entry       = Gtk.Template.Child()
+    password_back        = Gtk.Template.Child()
+    password_signin      = Gtk.Template.Child()
+    password_error       = Gtk.Template.Child()
 
     def __init__(self, *, window) -> None:
         super().__init__()
         self.window = window
         self.settings = Settings.get_default()
-        self.server_url_row.set_text(self.settings.server_url)
-        self.username_row.set_text(self.settings.username)
-        self.login_button.connect("clicked", self._on_login_clicked)
-        self.quick_connect_button.connect("clicked", self._on_quick_connect_clicked)
-        self.quick_connect_cancel_button.connect("clicked", self._on_quick_connect_cancel)
-        self.rescan_button.connect("clicked", lambda *_: self._start_discovery())
+
         self._discovery: ServerDiscovery | None = None
+        self._selected_url: Optional[str] = None
         self._qc_client: JellyfinClient | None = None
-        self._qc_secret: str | None = None
+        self._qc_secret: Optional[str] = None
         self._qc_poll_source: int = 0
         self._qc_cancelled = False
-        self._start_discovery()
 
-    def _start_discovery(self) -> None:
-        # Reset list
-        for row in list(self.servers_list):
-            self.servers_list.remove(row)
-        self.discovery_spinner.set_visible(True)
-        self.discovery_spinner.start()
-        self._discovery = ServerDiscovery(on_server=lambda s: GLib.idle_add(self._add_server_row, s))
+        self.rescan_row.connect("activated", lambda *_: self._start_discovery())
+        self.manual_row.connect("activated", lambda *_: self.nav.push_by_tag("manual"))
+        self.manual_continue.connect("clicked", self._on_manual_continue)
+        self.quick_connect_copy.connect("clicked", self._on_copy_code)
+        self.qc_retry.connect("clicked", lambda *_: self._start_quick_connect())
+        self.password_switch_row.connect("activated", lambda *_: self._show_password())
+        self.password_back.connect("clicked", lambda *_: self._show_quick_connect_and_retry())
+        self.password_signin.connect("clicked", self._on_password_submit)
+
+        GLib.idle_add(self._start_discovery)
+
+    # ------- discovery -------
+
+    def _start_discovery(self) -> bool:
+        self.discovery_status.set_title("Looking for Jellyfin servers…")
+        self.discovery_status.set_description(
+            "Make sure your Jellyfin server is on the same network.")
+        self.discovered_group.set_visible(False)
+        for child in list(self.discovered_group):
+            if isinstance(child, Adw.ActionRow):
+                self.discovered_group.remove(child)
+
+        self._discovery = ServerDiscovery(
+            on_server=lambda s: GLib.idle_add(self._add_server_row, s))
         self._discovery.start()
-        # Stop spinning after a few seconds
-        GLib.timeout_add_seconds(4, self._stop_spinner)
+        GLib.timeout_add_seconds(4, self._discovery_finished)
+        return False
 
-    def _stop_spinner(self) -> bool:
-        self.discovery_spinner.stop()
-        self.discovery_spinner.set_visible(False)
+    def _discovery_finished(self) -> bool:
+        # If no rows were added, update the status page with the empty state.
+        has_any = any(isinstance(c, Adw.ActionRow) for c in self.discovered_group)
+        if not has_any:
+            self.discovery_status.set_title("No servers found")
+            self.discovery_status.set_description(
+                "Make sure your server is on the same network, or connect manually below.")
         return False
 
     def _add_server_row(self, server: DiscoveredServer) -> bool:
+        # Flip the status page wording to indicate success the moment we
+        # have at least one row in hand.
+        count = sum(1 for c in self.discovered_group if isinstance(c, Adw.ActionRow)) + 1
+        self.discovery_status.set_title(
+            f"Found {count} server" + ("s" if count != 1 else ""))
+        self.discovery_status.set_description("")
+        self.discovered_group.set_visible(True)
+
         row = Adw.ActionRow(
             title=GLib.markup_escape_text(server.name),
             subtitle=GLib.markup_escape_text(server.url),
             activatable=True,
         )
+        row.add_prefix(Gtk.Image.new_from_icon_name("network-server-symbolic"))
         row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
-        row.connect("activated", lambda *_: self._select_server(server))
-        self.servers_list.append(row)
+        row.connect("activated", lambda *_: self._select_server(server.url))
+        self.discovered_group.add(row)
         return False
 
-    def _select_server(self, server: DiscoveredServer) -> None:
-        self.server_url_row.set_text(server.url)
-        self.username_row.grab_focus()
+    # ------- server selection / manual entry -------
 
-    def _set_status(self, message: str, *, error: bool = True) -> None:
-        self.status_label.set_label(message)
-        self.status_label.set_visible(True)
-        if error:
-            self.status_label.add_css_class("error")
-        else:
-            self.status_label.remove_css_class("error")
-
-    def _on_login_clicked(self, _btn) -> None:
-        url = self.server_url_row.get_text().strip()
-        username = self.username_row.get_text().strip()
-        password = self.password_row.get_text()
-        if not url or not username:
-            self._set_status("Server URL and username are required.")
+    def _on_manual_continue(self, _btn) -> None:
+        addr = self.address_entry.get_text().strip()
+        if not addr:
             return
-        self._set_inputs_sensitive(False)
-        self.status_label.set_visible(False)
-        threading.Thread(
-            target=self._do_login,
-            args=(url, username, password),
-            daemon=True,
-            name="stacks-login",
-        ).start()
+        if not addr.startswith(("http://", "https://")):
+            addr = "http://" + addr
+        self._select_server(addr)
 
-    def _do_login(self, url: str, username: str, password: str) -> None:
-        try:
-            client = JellyfinClient(
-                base_url=url,
-                device_id=self.settings.device_id,
-            )
-            client.system_info()  # validate URL early
-            client.authenticate(username, password)
-            self.settings.server_url = url
-            self.settings.username = username
-            GLib.idle_add(self._on_login_success, client)
-        except JellyfinError as exc:
-            GLib.idle_add(self._on_login_failure, str(exc))
-        except Exception as exc:
-            log.exception("Login failed")
-            GLib.idle_add(self._on_login_failure, f"Could not reach server: {exc}")
+    def _select_server(self, url: str) -> None:
+        self._selected_url = url
+        self.settings.server_url = url
+        self.nav.push_by_tag("auth")
+        self._show_quick_connect()
+        self._start_quick_connect()
 
-    def _on_login_success(self, client: JellyfinClient) -> bool:
-        self._set_inputs_sensitive(True)
-        self.window.library_manager.remember_credentials(self.settings.username, client.token or "")
-        self.emit("authenticated", client)
-        return False
+    # ------- quick connect -------
 
-    def _on_login_failure(self, message: str) -> bool:
-        self._set_inputs_sensitive(True)
-        self._set_status(message)
-        return False
+    def _show_quick_connect(self) -> None:
+        self.password_view.set_visible(False)
+        self.quick_connect_view.set_visible(True)
 
-    # Quick Connect -----------------------------------------------------------
+    def _show_quick_connect_and_retry(self) -> None:
+        self._show_quick_connect()
+        self._start_quick_connect()
 
-    def _set_inputs_sensitive(self, sensitive: bool) -> None:
-        for w in (
-            self.login_button,
-            self.quick_connect_button,
-            self.server_url_row,
-            self.username_row,
-            self.password_row,
-        ):
-            w.set_sensitive(sensitive)
+    def _show_password(self) -> None:
+        self._qc_cancelled = True
+        self._stop_quick_connect_polling()
+        self.password_view.set_visible(True)
+        self.quick_connect_view.set_visible(False)
+        self.username_entry.grab_focus()
 
-    def _on_quick_connect_clicked(self, _btn) -> None:
-        url = self.server_url_row.get_text().strip()
+    def _show_qc_error(self, message: str) -> None:
+        self.qc_error.set_label(message)
+        self.qc_error.set_visible(True)
+        self.qc_retry.set_visible(True)
+        self.quick_connect_code.set_label("------")
+
+    def _start_quick_connect(self) -> None:
+        url = self._selected_url
         if not url:
-            self._set_status("Server URL is required for Quick Connect.")
             return
-        self._set_inputs_sensitive(False)
-        self.status_label.set_visible(False)
         self._qc_cancelled = False
+        self._stop_quick_connect_polling()
+        self.qc_error.set_visible(False)
+        self.qc_retry.set_visible(False)
+        self.quick_connect_code.set_label("------")
         threading.Thread(
             target=self._do_quick_connect_initiate,
             args=(url,),
@@ -171,40 +177,31 @@ class StacksLoginView(Adw.Bin):
 
     def _do_quick_connect_initiate(self, url: str) -> None:
         try:
-            client = JellyfinClient(
-                base_url=url,
-                device_id=self.settings.device_id,
-            )
-            client.system_info()  # validate URL early
+            client = JellyfinClient(base_url=url, device_id=self.settings.device_id)
+            client.system_info()
             if not client.quick_connect_enabled():
-                raise JellyfinError("Quick Connect is not enabled on this server.")
+                # Server disabled QC — drop to the password form.
+                GLib.idle_add(lambda: (self._show_password(), False)[1])
+                return
             state = client.quick_connect_initiate()
             secret = state.get("Secret") or ""
             code = state.get("Code") or ""
             if not secret or not code:
                 raise JellyfinError("Server did not return a Quick Connect code.")
-            self.settings.server_url = url
             GLib.idle_add(self._on_quick_connect_ready, client, secret, code)
         except JellyfinError as exc:
-            GLib.idle_add(self._on_quick_connect_failure, str(exc))
+            GLib.idle_add(lambda m=str(exc): (self._show_qc_error(m), False)[1])
         except Exception as exc:
             log.exception("Quick Connect initiation failed")
-            GLib.idle_add(self._on_quick_connect_failure, f"Could not reach server: {exc}")
+            msg = f"Could not reach server: {exc}"
+            GLib.idle_add(lambda m=msg: (self._show_qc_error(m), False)[1])
 
-    def _on_quick_connect_ready(
-        self,
-        client: JellyfinClient,
-        secret: str,
-        code: str,
-    ) -> bool:
+    def _on_quick_connect_ready(self, client: JellyfinClient, secret: str, code: str) -> bool:
         if self._qc_cancelled:
             return False
         self._qc_client = client
         self._qc_secret = secret
-        self.quick_connect_code_label.set_label(code)
-        self.quick_connect_status_label.set_label("Waiting for approval…")
-        self.quick_connect_box.set_visible(True)
-        self.quick_connect_spinner.start()
+        self.quick_connect_code.set_label(code)
         self._qc_poll_source = GLib.timeout_add_seconds(
             QUICK_CONNECT_POLL_INTERVAL_SECONDS, self._poll_quick_connect
         )
@@ -219,29 +216,26 @@ class StacksLoginView(Adw.Bin):
             daemon=True,
             name="stacks-quick-connect-poll",
         ).start()
-        # Re-arm the timer; the worker thread will stop the loop via
-        # _finish_quick_connect / _on_quick_connect_failure when the flow
-        # resolves.
         return True
 
     def _do_quick_connect_check(self, client: JellyfinClient, secret: str) -> None:
         try:
             state = client.quick_connect_check_state(secret)
         except JellyfinAuthError:
-            if self._qc_cancelled:
-                return
-            GLib.idle_add(self._on_quick_connect_failure, "Quick Connect was rejected.")
+            if not self._qc_cancelled:
+                GLib.idle_add(lambda: (self._show_qc_error(
+                    "Quick Connect was rejected."), False)[1])
             return
         except JellyfinError as exc:
-            if self._qc_cancelled:
-                return
-            GLib.idle_add(self._on_quick_connect_failure, str(exc))
+            if not self._qc_cancelled:
+                GLib.idle_add(lambda m=str(exc): (self._show_qc_error(m), False)[1])
             return
         except Exception as exc:
             if self._qc_cancelled:
                 return
             log.exception("Quick Connect poll failed")
-            GLib.idle_add(self._on_quick_connect_failure, f"Could not reach server: {exc}")
+            msg = f"Could not reach server: {exc}"
+            GLib.idle_add(lambda m=msg: (self._show_qc_error(m), False)[1])
             return
         if self._qc_cancelled or not state.get("Authenticated"):
             return
@@ -253,22 +247,15 @@ class StacksLoginView(Adw.Bin):
             if name:
                 self.settings.username = name
             GLib.idle_add(self._on_login_success, client)
-            GLib.idle_add(self._finish_quick_connect)
         except JellyfinError as exc:
-            if self._qc_cancelled:
-                return
-            GLib.idle_add(self._on_quick_connect_failure, str(exc))
+            if not self._qc_cancelled:
+                GLib.idle_add(lambda m=str(exc): (self._show_qc_error(m), False)[1])
         except Exception as exc:
             if self._qc_cancelled:
                 return
             log.exception("Quick Connect final auth failed")
-            GLib.idle_add(self._on_quick_connect_failure, f"Could not finish sign-in: {exc}")
-
-    def _finish_quick_connect(self) -> bool:
-        self._stop_quick_connect_polling()
-        self.quick_connect_box.set_visible(False)
-        self.quick_connect_spinner.stop()
-        return False
+            msg = f"Could not finish sign-in: {exc}"
+            GLib.idle_add(lambda m=msg: (self._show_qc_error(m), False)[1])
 
     def _stop_quick_connect_polling(self) -> None:
         if self._qc_poll_source:
@@ -277,17 +264,61 @@ class StacksLoginView(Adw.Bin):
         self._qc_client = None
         self._qc_secret = None
 
-    def _on_quick_connect_cancel(self, _btn) -> None:
+    def _on_copy_code(self, _btn) -> None:
+        display = Gdk.Display.get_default()
+        if display is not None:
+            display.get_clipboard().set(self.quick_connect_code.get_label())
+
+    # ------- password -------
+
+    def _on_password_submit(self, _btn) -> None:
+        url = self._selected_url
+        if not url:
+            return
+        username = self.username_entry.get_text().strip()
+        password = self.password_entry.get_text()
+        if not username:
+            return
+        self._set_password_inputs_sensitive(False)
+        self.password_error.set_visible(False)
+        threading.Thread(
+            target=self._do_password_login,
+            args=(url, username, password),
+            daemon=True,
+            name="stacks-login",
+        ).start()
+
+    def _do_password_login(self, url: str, username: str, password: str) -> None:
+        try:
+            client = JellyfinClient(base_url=url, device_id=self.settings.device_id)
+            client.system_info()
+            client.authenticate(username, password)
+            self.settings.username = username
+            GLib.idle_add(self._on_login_success, client)
+        except JellyfinError as exc:
+            GLib.idle_add(self._on_password_failure, str(exc))
+        except Exception as exc:
+            log.exception("Login failed")
+            GLib.idle_add(self._on_password_failure,
+                          f"Could not reach server: {exc}")
+
+    def _set_password_inputs_sensitive(self, sensitive: bool) -> None:
+        for w in (self.password_signin, self.password_back, self.username_entry,
+                  self.password_entry):
+            w.set_sensitive(sensitive)
+
+    def _on_password_failure(self, message: str) -> bool:
+        self._set_password_inputs_sensitive(True)
+        self.password_error.set_label(message)
+        self.password_error.set_visible(True)
+        return False
+
+    # ------- finalize -------
+
+    def _on_login_success(self, client: JellyfinClient) -> bool:
         self._qc_cancelled = True
         self._stop_quick_connect_polling()
-        self.quick_connect_box.set_visible(False)
-        self.quick_connect_spinner.stop()
-        self._set_inputs_sensitive(True)
-
-    def _on_quick_connect_failure(self, message: str) -> bool:
-        self._stop_quick_connect_polling()
-        self.quick_connect_box.set_visible(False)
-        self.quick_connect_spinner.stop()
-        self._set_inputs_sensitive(True)
-        self._set_status(message)
+        self.window.library_manager.remember_credentials(
+            self.settings.username, client.token or "")
+        self.emit("authenticated", client)
         return False

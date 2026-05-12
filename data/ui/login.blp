@@ -2,149 +2,241 @@ using Gtk 4.0;
 using Adw 1;
 
 template $StacksLoginView: Adw.Bin {
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {
-      title-widget: Adw.WindowTitle {
-        title: _("Connect to Jellyfin");
+  child: Adw.NavigationView nav {
+    Adw.NavigationPage server_picker_page {
+      title: _("Choose a Server");
+      tag: "servers";
+
+      child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {
+          title-widget: Adw.WindowTitle {
+            title: _("Sign in to Jellyfin");
+          };
+        }
+
+        content: ScrolledWindow {
+          hscrollbar-policy: never;
+
+          child: Adw.Clamp {
+            maximum-size: 540;
+            tightening-threshold: 480;
+
+            child: Box {
+              orientation: vertical;
+              spacing: 18;
+              margin-start: 12;
+              margin-end: 12;
+              margin-top: 18;
+              margin-bottom: 18;
+
+              Adw.StatusPage discovery_status {
+                icon-name: "network-server-symbolic";
+                title: _("Looking for Jellyfin servers…");
+                description: _("Make sure your Jellyfin server is on the same network.");
+                vexpand: false;
+              }
+
+              Adw.PreferencesGroup discovered_group {
+                title: _("Discovered Servers");
+                visible: false;
+              }
+
+              Adw.PreferencesGroup {
+                Adw.ActionRow rescan_row {
+                  activatable: true;
+                  title: _("Scan Again");
+
+                  [prefix]
+                  Image {
+                    icon-name: "view-refresh-symbolic";
+                  }
+                }
+
+                Adw.ActionRow manual_row {
+                  activatable: true;
+                  title: _("Connect Manually…");
+                  subtitle: _("Enter a server URL");
+
+                  [prefix]
+                  Image {
+                    icon-name: "edit-symbolic";
+                  }
+
+                  [suffix]
+                  Image {
+                    icon-name: "go-next-symbolic";
+                  }
+                }
+              }
+            };
+          };
+        };
       };
     }
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        title: _("Discovered Servers");
+    Adw.NavigationPage manual_page {
+      title: _("Connect Manually");
+      tag: "manual";
 
-        ListBox servers_list {
-          selection-mode: none;
+      child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
 
-          styles [
-            "boxed-list",
-          ]
+        content: Adw.Clamp {
+          maximum-size: 480;
 
-          [placeholder]
-          Adw.ActionRow {
-            title: _("No servers found yet");
-            subtitle: _("Searching the local network…");
-          }
-        }
+          child: Box {
+            orientation: vertical;
+            spacing: 18;
+            margin-start: 12;
+            margin-end: 12;
+            margin-top: 18;
+            margin-bottom: 18;
 
-        Box {
-          margin-top: 12;
-          halign: center;
-          spacing: 6;
+            Adw.PreferencesGroup {
+              title: _("Server Address");
 
-          Button rescan_button {
-            label: _("Rescan Network");
-          }
-
-          Spinner discovery_spinner {
-            spinning: true;
-          }
-        }
-      }
-
-      Adw.PreferencesGroup {
-        title: _("Manual Connection");
-
-        Adw.EntryRow server_url_row {
-          title: _("Server URL");
-          show-apply-button: false;
-        }
-
-        Adw.EntryRow username_row {
-          title: _("Username");
-        }
-
-        Adw.PasswordEntryRow password_row {
-          title: _("Password");
-        }
-
-        Button login_button {
-          label: _("Sign In");
-          margin-top: 12;
-          halign: center;
-
-          styles [
-            "suggested-action",
-            "pill",
-          ]
-        }
-
-        Button quick_connect_button {
-          label: _("Use Quick Connect");
-          margin-top: 6;
-          halign: center;
-
-          styles [
-            "pill",
-          ]
-        }
-
-        Box quick_connect_box {
-          orientation: vertical;
-          margin-top: 12;
-          spacing: 6;
-          halign: center;
-          visible: false;
-
-          Label {
-            label: _("Enter this code on your Jellyfin server:");
-            halign: center;
-
-            styles [
-              "dim-label",
-            ]
-          }
-
-          Label quick_connect_code_label {
-            halign: center;
-            selectable: true;
-
-            styles [
-              "title-1",
-              "monospace",
-            ]
-          }
-
-          Box {
-            halign: center;
-            spacing: 6;
-            margin-top: 6;
-
-            Spinner quick_connect_spinner {
-              spinning: true;
+              Adw.EntryRow address_entry {
+                title: _("https://jellyfin.example.com");
+                input-purpose: url;
+              }
             }
 
-            Label quick_connect_status_label {
-              label: _("Waiting for approval…");
+            Button manual_continue {
+              label: _("Continue");
+              halign: center;
 
-              styles [
-                "dim-label",
-              ]
+              styles ["pill", "suggested-action"]
             }
+          };
+        };
+      };
+    }
 
-            Button quick_connect_cancel_button {
-              label: _("Cancel");
+    Adw.NavigationPage auth_page {
+      title: _("Sign In");
+      tag: "auth";
 
-              styles [
-                "flat",
-              ]
-            }
-          }
-        }
+      child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
 
-        Label status_label {
-          margin-top: 12;
-          halign: center;
-          wrap: true;
-          visible: false;
+        content: ScrolledWindow {
+          hscrollbar-policy: never;
 
-          styles [
-            "error",
-          ]
-        }
-      }
-    };
+          child: Adw.Clamp {
+            maximum-size: 480;
+
+            child: Box auth_root {
+              orientation: vertical;
+              spacing: 18;
+              margin-start: 12;
+              margin-end: 12;
+              margin-top: 18;
+              margin-bottom: 18;
+
+              // ----- Quick Connect view -----
+              Box quick_connect_view {
+                orientation: vertical;
+                spacing: 12;
+
+                Adw.StatusPage qc_status {
+                  title: _("Quick Connect");
+                  description: _("Open Jellyfin on a signed-in device, go to your profile, choose Quick Connect and enter this code.");
+                }
+
+                Label quick_connect_code {
+                  label: "------";
+                  selectable: true;
+
+                  styles ["quick-connect-code"]
+                }
+
+                Label qc_error {
+                  visible: false;
+                  wrap: true;
+                  xalign: 0.5;
+
+                  styles ["error"]
+                }
+
+                Box {
+                  orientation: horizontal;
+                  spacing: 8;
+                  halign: center;
+
+                  Button quick_connect_copy {
+                    label: _("Copy Code");
+                  }
+
+                  Button qc_retry {
+                    label: _("Try Again");
+                    visible: false;
+                  }
+                }
+
+                Adw.PreferencesGroup {
+                  Adw.ActionRow password_switch_row {
+                    activatable: true;
+                    title: _("Use a password instead");
+
+                    [prefix]
+                    Image {
+                      icon-name: "dialog-password-symbolic";
+                    }
+
+                    [suffix]
+                    Image {
+                      icon-name: "go-next-symbolic";
+                    }
+                  }
+                }
+              }
+
+              // ----- Password view -----
+              Box password_view {
+                orientation: vertical;
+                spacing: 12;
+                visible: false;
+
+                Adw.PreferencesGroup {
+                  Adw.EntryRow username_entry {
+                    title: _("Username");
+                  }
+
+                  Adw.PasswordEntryRow password_entry {
+                    title: _("Password");
+                  }
+                }
+
+                Label password_error {
+                  visible: false;
+                  wrap: true;
+
+                  styles ["error"]
+                }
+
+                Box {
+                  orientation: horizontal;
+                  spacing: 8;
+                  halign: center;
+
+                  Button password_back {
+                    label: _("Quick Connect");
+                  }
+
+                  Button password_signin {
+                    label: _("Sign In");
+
+                    styles ["pill", "suggested-action"]
+                  }
+                }
+              }
+            };
+          };
+        };
+      };
+    }
   };
 }
-
