@@ -76,11 +76,20 @@ class StacksWindow(Adw.ApplicationWindow):
         self.main_stack.set_visible_child_name("login")
 
     def sign_out(self) -> None:
+        # Fire-and-forget the logout POST off-main-thread so a slow or
+        # unreachable server doesn't freeze the UI; we don't care about
+        # the result — local state clears immediately either way.
         if self.client is not None:
-            try:
-                self.client.logout()
-            except Exception:
-                log.exception("Failed to revoke Jellyfin token")
+            client = self.client
+            app = self.get_application()
+            if app is not None and getattr(app, "runner", None) is not None:
+                app.runner.submit(client.logout)
+            else:
+                # Tests or no-runner paths: best-effort sync call.
+                try:
+                    client.logout()
+                except Exception:
+                    log.exception("Failed to revoke Jellyfin token")
         self.library_manager.forget_credentials()
         self.settings.user_id = ""
         self.settings.username = ""

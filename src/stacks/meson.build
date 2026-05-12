@@ -17,6 +17,7 @@ stacks_sources = [
   '__init__.py',
   'main.py',
   'application.py',
+  'async_utils.py',
   'window.py',
   'preferences.py',
   'settings.py',

@@ -6,6 +6,7 @@ import os
 
 from gi.repository import Adw, Gdk, Gio, Gtk
 
+from .async_utils import BackgroundRunner
 from .settings import APP_ID, Settings
 from .window import StacksWindow
 
@@ -30,6 +31,7 @@ class StacksApplication(Adw.Application):
         self.version = version
         self.settings = Settings.get_default()
         self.window: StacksWindow | None = None
+        self.runner: BackgroundRunner | None = None
 
         self._setup_actions()
         self._apply_color_scheme()
@@ -39,6 +41,7 @@ class StacksApplication(Adw.Application):
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
+        self.runner = BackgroundRunner(name="stacks-bg")
         self._load_css()
 
     def do_activate(self) -> None:
@@ -57,6 +60,9 @@ class StacksApplication(Adw.Application):
     def do_shutdown(self) -> None:
         if self.window is not None:
             self.settings.remember_window(self.window)
+        if self.runner is not None:
+            self.runner.stop()
+            self.runner = None
         Adw.Application.do_shutdown(self)
 
     # Setup ----------------------------------------------------------------------------
