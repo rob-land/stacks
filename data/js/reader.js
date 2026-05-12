@@ -277,12 +277,41 @@
   }
 
   function pageHeight() { return window.innerHeight - 16; }
+  function pageWidth() { return window.innerWidth; }
   function atTop() { return window.scrollY <= 0; }
   function atBottom() {
     return window.scrollY + window.innerHeight >= document.body.scrollHeight - 2;
   }
 
+  // Paginated mode: one viewport-wide CSS column per "page". We compute
+  // the page count from #content.scrollWidth and navigate by setting
+  // scrollLeft. Only active when e-ink mode is on; fixed-layout EPUBs
+  // bypass it because they own their own viewport.
+  function isPaginated() {
+    return state.eInk && !state.fixedLayout;
+  }
+  function paginatedPageCount() {
+    const content = document.getElementById("content");
+    if (!content) return 1;
+    return Math.max(1, Math.round(content.scrollWidth / pageWidth()));
+  }
+  function paginatedPageIndex() {
+    const content = document.getElementById("content");
+    if (!content) return 0;
+    return Math.round(content.scrollLeft / pageWidth());
+  }
+
   function goNext() {
+    if (isPaginated()) {
+      const idx = paginatedPageIndex();
+      if (idx >= paginatedPageCount() - 1) {
+        send("navigate", { direction: "next-chapter" });
+      } else {
+        document.getElementById("content").scrollLeft = (idx + 1) * pageWidth();
+        reportProgress();
+      }
+      return;
+    }
     if (atBottom()) {
       send("navigate", { direction: "next-chapter" });
     } else {
@@ -292,12 +321,30 @@
   }
 
   function goPrev() {
+    if (isPaginated()) {
+      const idx = paginatedPageIndex();
+      if (idx <= 0) {
+        send("navigate", { direction: "prev-chapter" });
+      } else {
+        document.getElementById("content").scrollLeft = (idx - 1) * pageWidth();
+        reportProgress();
+      }
+      return;
+    }
     if (atTop()) {
       send("navigate", { direction: "prev-chapter" });
     } else {
       window.scrollBy({ top: -pageHeight(), behavior: scrollBehavior() });
       reportProgress();
     }
+  }
+
+  function applyLayoutMode() {
+    document.body.classList.toggle("stacks-paginated", isPaginated());
+    if (isPaginated()) {
+      document.getElementById("content").scrollLeft = 0;
+    }
+    reportProgress();
   }
 
   // Edge-tap with a mouse / trackpad. Touch is handled in the touchend
@@ -322,8 +369,14 @@
   });
 
   function reportProgress() {
-    const max = Math.max(1, document.body.scrollHeight - window.innerHeight);
-    const pct = Math.min(100, Math.max(0, (window.scrollY / max) * 100));
+    let pct;
+    if (isPaginated()) {
+      const max = Math.max(1, paginatedPageCount() - 1);
+      pct = Math.min(100, Math.max(0, (paginatedPageIndex() / max) * 100));
+    } else {
+      const max = Math.max(1, document.body.scrollHeight - window.innerHeight);
+      pct = Math.min(100, Math.max(0, (window.scrollY / max) * 100));
+    }
     send("progress", {
       chapter: state.chapterIndex,
       chapterCount: state.chapterCount,
@@ -332,18 +385,28 @@
   }
 
   let scrollTimer = null;
-  window.addEventListener("scroll", () => {
+  const onScroll = () => {
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(reportProgress, 200);
-  }, { passive: true });
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  // In paginated mode the body doesn't scroll — #content does. Attach a
+  // listener that survives across loadChapter (which preserves #content).
+  document.getElementById("content").addEventListener("scroll", onScroll, { passive: true });
 
   window.addEventListener("resize", () => {
     if (state.fixedLayoutFit) state.fixedLayoutFit();
+    if (isPaginated()) {
+      // Snap scrollLeft back to a column boundary after a resize.
+      const content = document.getElementById("content");
+      content.scrollLeft = paginatedPageIndex() * pageWidth();
+    }
     reportProgress();
   });
 
   function applyFixedLayout(opts) {
     const fixed = !!opts.fixedLayout;
+    state.fixedLayout = fixed;
     const w = opts.viewportWidth | 0;
     const h = opts.viewportHeight | 0;
     document.body.classList.toggle("stacks-fixed-layout", fixed);
@@ -385,16 +448,33 @@
       state.chapterIndex = opts.index || 0;
       state.chapterCount = opts.count || 1;
       applyFixedLayout(opts);
-      window.scrollTo(0, opts.scrollY || 0);
+      applyLayoutMode();
+      if (isPaginated()) {
+        // In paginated mode opts.scrollY (a Y coordinate) doesn't map to
+        // a page; resume at the start of the chapter and let cross-chapter
+        // resume work through the saved chapter index.
+        content.scrollLeft = 0;
+      } else {
+        window.scrollTo(0, opts.scrollY || 0);
+      }
       (opts.highlights || []).forEach(paintHighlight);
       reportProgress();
       send("chapter-loaded", { index: state.chapterIndex });
     },
-    setSettings: applySettings,
+    setSettings(s) {
+      applySettings(s);
+      // Font / margin changes resize columns; re-snap to a page boundary.
+      if (isPaginated()) {
+        const content = document.getElementById("content");
+        content.scrollLeft = paginatedPageIndex() * pageWidth();
+        reportProgress();
+      }
+    },
     setTheme: applyTheme,
     setEInk(enabled) {
       state.eInk = !!enabled;
       document.body.dataset.eink = state.eInk ? "1" : "0";
+      applyLayoutMode();
     },
     pageNext: goNext,
     pagePrev: goPrev,
@@ -410,7 +490,19 @@
       const range = rangeFromDescriptor(descriptor);
       if (!range) return;
       const rect = range.getBoundingClientRect();
-      window.scrollTo({ top: window.scrollY + rect.top - 80, behavior: scrollBehavior() });
+      if (isPaginated()) {
+        // Find the column the descriptor lives in by translating its
+        // X coordinate into the content element's scroll space, then
+        // jump to that page.
+        const content = document.getElementById("content");
+        const cRect = content.getBoundingClientRect();
+        const absX = (rect.left - cRect.left) + content.scrollLeft;
+        const idx = Math.max(0, Math.floor(absX / pageWidth()));
+        content.scrollLeft = idx * pageWidth();
+        reportProgress();
+      } else {
+        window.scrollTo({ top: window.scrollY + rect.top - 80, behavior: scrollBehavior() });
+      }
     },
     getCurrentLocation() {
       const path = pathFor(document.elementFromPoint(window.innerWidth / 2, 24) || document.body);

@@ -156,3 +156,52 @@ body[data-eink="1"] ::selection {
   background: #000;
   color: #fff;
 }
+
+/* Paginated layout — engaged when the JS side adds .stacks-paginated to
+ * the body (currently only under e-ink mode, and never for fixed-layout
+ * EPUBs which already own their own viewport). One viewport-wide CSS
+ * column per "page"; horizontal scrolling moves between pages without
+ * the partial-refresh ghosting that continuous scrolling would cause.
+ */
+body.stacks-paginated {
+  overflow: hidden;
+  height: 100vh;
+}
+
+body.stacks-paginated #content {
+  max-width: none;
+  margin: 0;
+  width: 100vw;
+  height: 100vh;
+  box-sizing: border-box;
+  padding: var(--stacks-page-margin);
+  column-width: calc(100vw - 2 * var(--stacks-page-margin));
+  column-gap: calc(2 * var(--stacks-page-margin));
+  column-fill: auto;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+body.stacks-paginated #content::-webkit-scrollbar {
+  display: none;
+}
+
+body.stacks-paginated #content h1,
+body.stacks-paginated #content h2,
+body.stacks-paginated #content h3,
+body.stacks-paginated #content h4 {
+  break-after: avoid;
+}
+
+body.stacks-paginated #content figure,
+body.stacks-paginated #content blockquote,
+body.stacks-paginated #content pre,
+body.stacks-paginated #content table,
+body.stacks-paginated #content img {
+  break-inside: avoid;
+}
+
+body.stacks-paginated #content img {
+  max-height: calc(100vh - 2 * var(--stacks-page-margin));
+}
