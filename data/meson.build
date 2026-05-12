@@ -1,9 +1,5 @@
 desktop_file = i18n.merge_file(
-  input: configure_file(
-    input: 'land.rob.stacks.desktop.in.in',
-    output: '@BASENAME@',
-    configuration: {'app-id': application_id},
-  ),
+  input: 'land.rob.stacks.desktop.in',
   output: application_id + '.desktop',
   type: 'desktop',
   po_dir: '../po',
@@ -17,11 +13,7 @@ if desktop_utils.found()
 endif
 
 appstream_file = i18n.merge_file(
-  input: configure_file(
-    input: 'land.rob.stacks.metainfo.xml.in.in',
-    output: '@BASENAME@',
-    configuration: {'app-id': application_id},
-  ),
+  input: 'land.rob.stacks.metainfo.xml.in',
   output: application_id + '.metainfo.xml',
   po_dir: '../po',
   install: true,
