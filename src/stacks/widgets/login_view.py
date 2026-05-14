@@ -56,6 +56,15 @@ class StacksLoginView(Adw.Bin):
         self.settings = Settings.get_default()
 
         self._discovery: ServerDiscovery | None = None
+        # Explicit row + URL tracking because iterating an
+        # Adw.PreferencesGroup walks the group's internal layout
+        # widgets (title/description box, internal listbox header)
+        # rather than the user-added rows — so we have to track them
+        # ourselves to remove on rescan and to know when "no servers
+        # found" is actually true.
+        self._discovered_rows: list[Adw.ActionRow] = []
+        self._discovered_urls: set[str] = set()
+
         self._selected_url: Optional[str] = None
         self._qc_client: JellyfinClient | None = None
         self._qc_secret: Optional[str] = None
@@ -76,33 +85,56 @@ class StacksLoginView(Adw.Bin):
     # ------- discovery -------
 
     def _start_discovery(self) -> bool:
+        # Cancel any in-flight discovery so its late emissions don't
+        # land in the freshly-cleared list. The daemon thread runs to
+        # completion either way (UDP / mDNS timeouts ~4s) but stop()
+        # turns its emit() calls into no-ops.
+        if self._discovery is not None:
+            self._discovery.stop()
+
         self.discovery_status.set_title("Looking for Jellyfin servers…")
         self.discovery_status.set_description(
             "Make sure your Jellyfin server is on the same network.")
         self.discovered_group.set_visible(False)
-        for child in list(self.discovered_group):
-            if isinstance(child, Adw.ActionRow):
-                self.discovered_group.remove(child)
+        # Tear down rows we tracked from the previous scan. Iterating
+        # the group itself doesn't yield ActionRow children, so we
+        # have to use our own list.
+        for row in self._discovered_rows:
+            self.discovered_group.remove(row)
+        self._discovered_rows = []
+        self._discovered_urls = set()
 
         self._discovery = ServerDiscovery(
             on_server=lambda s: GLib.idle_add(self._add_server_row, s))
         self._discovery.start()
-        GLib.timeout_add_seconds(4, self._discovery_finished)
+        # Capture this scan's discovery instance so the timeout
+        # callback ignores the "no servers" branch if the user has
+        # already triggered another rescan in the meantime.
+        discovery = self._discovery
+        GLib.timeout_add_seconds(
+            4, lambda: self._discovery_finished(discovery))
         return False
 
-    def _discovery_finished(self) -> bool:
-        # If no rows were added, update the status page with the empty state.
-        has_any = any(isinstance(c, Adw.ActionRow) for c in self.discovered_group)
-        if not has_any:
+    def _discovery_finished(self, discovery: ServerDiscovery) -> bool:
+        # Ignore the timeout if a fresh scan superseded this one.
+        if discovery is not self._discovery:
+            return False
+        if not self._discovered_rows:
             self.discovery_status.set_title("No servers found")
             self.discovery_status.set_description(
                 "Make sure your server is on the same network, or connect manually below.")
         return False
 
     def _add_server_row(self, server: DiscoveredServer) -> bool:
-        # Flip the status page wording to indicate success the moment we
-        # have at least one row in hand.
-        count = sum(1 for c in self.discovered_group if isinstance(c, Adw.ActionRow)) + 1
+        # Dedupe at the UI layer too — each ServerDiscovery has its
+        # own _seen set so a fresh instance can re-emit the same URL,
+        # and the previous instance might still be mid-flight when
+        # the new one starts.
+        if server.url in self._discovered_urls:
+            return False
+        self._discovered_urls.add(server.url)
+
+        count = len(self._discovered_rows) + 1
         self.discovery_status.set_title(
             f"Found {count} server" + ("s" if count != 1 else ""))
         self.discovery_status.set_description("")
@@ -117,6 +149,7 @@ class StacksLoginView(Adw.Bin):
         row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
         row.connect("activated", lambda *_: self._select_server(server.url))
         self.discovered_group.add(row)
+        self._discovered_rows.append(row)
         return False
 
     # ------- server selection / manual entry -------

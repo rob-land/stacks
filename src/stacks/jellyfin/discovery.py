@@ -46,6 +46,7 @@ class ServerDiscovery:
         self._seen: set[str] = set()
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
+        self._cancelled = False
 
     def start(self) -> None:
         # Long-running daemon (UDP listen + zeroconf browse loop) —
@@ -56,9 +57,17 @@ class ServerDiscovery:
         self._thread = threading.Thread(target=self._run, name="jellyfin-discovery", daemon=True)
         self._thread.start()
 
+    def stop(self) -> None:
+        """Suppress any further `on_server` callbacks from this instance.
+        The worker thread will still run to completion (it always exits
+        within a few seconds via the UDP / mDNS timeouts) but its
+        emit() calls become no-ops, so a stale discovery can't pollute
+        the rescanned UI list."""
+        self._cancelled = True
+
     def _emit(self, server: DiscoveredServer) -> None:
         with self._lock:
-            if server.url in self._seen:
+            if self._cancelled or server.url in self._seen:
                 return
             self._seen.add(server.url)
         try:
