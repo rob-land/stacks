@@ -198,6 +198,10 @@
   // "tap" (edge-zone page turn), "swipe" (horizontal page turn) and
   // "scroll" (let the browser handle vertical motion).
   let touchStart = null;
+  // Touchscreens synthesize a click after touchend; the click handler
+  // below uses this timestamp to ignore that follow-up so a single tap
+  // doesn't turn the page twice.
+  let lastTouchEndAt = 0;
 
   document.addEventListener("touchstart", (e) => {
     if (e.touches.length !== 1) { touchStart = null; return; }
@@ -220,6 +224,7 @@
     cancelLongPress();
     const start = touchStart;
     touchStart = null;
+    lastTouchEndAt = Date.now();
     if (!start) return;
     const t = (e.changedTouches && e.changedTouches[0]) || null;
     if (!t) return;
@@ -352,6 +357,10 @@
   // catch bare clicks for desktop pointer users.
   document.addEventListener("click", (e) => {
     if (e.detail > 1) return; // double-click etc. are reserved for define-word
+    // Suppress the synthesized click that follows a touchend — the touch
+    // path already handled the gesture, and re-running it here would turn
+    // a single tap into a two-page jump.
+    if (Date.now() - lastTouchEndAt < 600) return;
     if (maybeEdgeTap(e.clientX, e.target)) {
       e.preventDefault();
       e.stopPropagation();
