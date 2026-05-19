@@ -44,13 +44,6 @@ packaged as a Flatpak on top of the GNOME 50 SDK.
   Preferences. Reader text styling, font, line-height and margins are
   configurable.
 
-## How it was made
-
-> ⚠️ **Honest disclosure**: Every line of code in this project was written
-> by [Claude.ai](https://claude.ai) (Anthropic's AI assistant). I apologise
-> in advance for the AI slop. Pull requests that fix the inevitable weird
-> decisions are very welcome.
-
 ## Layout
 
 ```
