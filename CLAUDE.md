@@ -168,6 +168,17 @@ double for yellow/green/blue/pink). Python disables WebKit's smooth
 scrolling and switches the selection-toolbar `Revealer` to
 `RevealerTransitionType.NONE`.
 
+**Paginated-mode trap — column-gap doubles as the page margin.** Each
+"page" renders one column followed by a `2 * page-margin` gap; the
+right half of that gap is what the user reads as the right margin.
+Anything that visually overflows the column (long unbreakable word,
+`<pre>` line, wide table) bleeds into the gap and the margin disappears
+*for that page only*. CSS multi-column has no per-column overflow, so
+the fix is to force-wrap content rather than try to clip the column —
+see the `body.stacks-paginated` rules in `data/css/reader.css`
+(`overflow-wrap: anywhere`, `white-space: pre-wrap !important` on
+`pre`/`code`, tables clipped to `overflow-x: hidden`).
+
 ## Reading-session statistics
 
 Local-only for now, sync-ready. `library/sessions.py` opens a

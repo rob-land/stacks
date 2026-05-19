@@ -181,6 +181,38 @@ body.stacks-paginated #content {
   overflow-x: scroll;
   overflow-y: hidden;
   scrollbar-width: none;
+  /* `overflow-wrap: anywhere` (vs the inherited `word-wrap: break-word`)
+   * considers break opportunities in min-content sizing, so a long
+   * unbreakable string can't push a column wider than its declared width.
+   * Without this, a single oversize line bleeds into the column gap — and
+   * since the gap *is* the right margin, that margin visually disappears
+   * on that page. */
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Preformatted text defaults to `white-space: pre` (no wrap), so a single
+ * long line of code or ASCII art would overflow past the column edge into
+ * the gap. Force soft-wrapping and any-point break in paginated mode; the
+ * `!important` blocks per-chapter inline `style="white-space:pre"` from
+ * undoing it. */
+body.stacks-paginated #content pre,
+body.stacks-paginated #content code,
+body.stacks-paginated #content kbd,
+body.stacks-paginated #content samp {
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Tables don't wrap by default; if a cell is wider than the column it
+ * pushes the table past the right edge. Clipping is preferable to letting
+ * it eat the margin — wide tables in EPUBs are uncommon enough that the
+ * cost of truncating one is lower than the cost of looking broken. */
+body.stacks-paginated #content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 body.stacks-paginated #content::-webkit-scrollbar {
