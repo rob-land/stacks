@@ -6,6 +6,7 @@
     <file preprocess="xml-stripblanks" compressed="true">ui/login.ui</file>
     <file preprocess="xml-stripblanks" compressed="true">ui/library.ui</file>
     <file preprocess="xml-stripblanks" compressed="true">ui/reader.ui</file>
+    <file preprocess="xml-stripblanks" compressed="true">ui/stats.ui</file>
     <file preprocess="xml-stripblanks" compressed="true">ui/help-overlay.ui</file>
     <file compressed="true">js/reader.js</file>
     <file compressed="true">css/reader.css</file>

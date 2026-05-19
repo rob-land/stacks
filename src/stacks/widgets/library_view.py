@@ -24,6 +24,7 @@ from gi.repository import Adw, GLib, GObject, Gtk
 from ..jellyfin.client import JellyfinAuthError
 from ..library.models import LocalBook
 from .book_card import BookCard
+from .stats_view import StacksStatsView
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +53,8 @@ class StacksLibraryView(Adw.Bin):
     all_flow: Gtk.FlowBox = Gtk.Template.Child()
     loading_banner: Gtk.Label = Gtk.Template.Child()
 
+    stats_container: Gtk.Box = Gtk.Template.Child()
+
     def __init__(self, *, window) -> None:
         super().__init__()
         self.window = window
@@ -65,6 +68,8 @@ class StacksLibraryView(Adw.Bin):
         self._cards_by_id: Dict[str, BookCard] = {}
         self._all_books: List[LocalBook] = []
         self._loaded_local_once = False
+        self._stats_view = StacksStatsView(window=window)
+        self.stats_container.append(self._stats_view)
         # Keep flow population off the GTK frame. We chunk inserts so a
         # 1000+ book library doesn't freeze the UI on first paint.
         self._all_render_token = 0
@@ -76,6 +81,8 @@ class StacksLibraryView(Adw.Bin):
     def refresh(self, *, force: bool = False) -> None:
         """Re-render from cache and (if signed in) refetch from the server."""
         self._populate_from_local()
+        if self._active_tab() == "stats":
+            self._stats_view.refresh()
         self._maybe_auto_open()
         if self.manager._client is None:
             return
@@ -336,6 +343,8 @@ class StacksLibraryView(Adw.Bin):
 
     def _on_tab_changed(self, *_args) -> None:
         log.debug("tab changed -> %s", self._active_tab())
+        if self._active_tab() == "stats":
+            self._stats_view.refresh()
         self._render_active_tab()
 
     def _on_search_changed(self, entry: Gtk.SearchEntry) -> None:

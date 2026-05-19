@@ -157,6 +157,7 @@ class StacksReaderView(Adw.Bin):
     def load_book(self, book: LocalBook) -> None:
         log.info("load_book: %s file=%s", book.item_id, book.file_path)
         self.book = book
+        self.manager.start_reading_session(book.item_id)
         self.reader_title.set_title(book.title)
         if book.authors:
             self.reader_title.set_subtitle(", ".join(book.authors))

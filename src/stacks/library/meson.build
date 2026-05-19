@@ -4,6 +4,7 @@ library_sources = [
   'database.py',
   'models.py',
   'secret.py',
+  'sessions.py',
   'sync.py',
 ]
 

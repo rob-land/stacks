@@ -6,7 +6,7 @@ import sqlite3
 import threading
 from typing import Any, Iterable, List, Optional
 
-from .models import Bookmark, Highlight, LocalBook, ReadingProgress
+from .models import Bookmark, Highlight, LocalBook, ReadingProgress, ReadingSession
 
 
 def _row_value(row: sqlite3.Row, key: str, default: Any) -> Any:
@@ -71,6 +71,18 @@ CREATE TABLE IF NOT EXISTS bookmarks (
     synced INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_bookmarks_book ON bookmarks(book_id);
+
+CREATE TABLE IF NOT EXISTS reading_sessions (
+    id TEXT PRIMARY KEY,
+    book_id TEXT NOT NULL,
+    day_iso TEXT NOT NULL,
+    started_at REAL NOT NULL,
+    ended_at REAL NOT NULL,
+    active_seconds REAL NOT NULL DEFAULT 0,
+    synced INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_book ON reading_sessions(book_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_day ON reading_sessions(day_iso);
 """
 
 
@@ -334,4 +346,64 @@ class Database:
             id=r["id"], book_id=r["book_id"], chapter_index=r["chapter_index"],
             scroll_y=r["scroll_y"], anchor_path=r["anchor_path"], label=r["label"],
             created_at=r["created_at"], synced=bool(r["synced"]),
+        )
+
+    # Reading sessions ----------------------------------------------------------------
+
+    def upsert_session(self, s: ReadingSession) -> None:
+        self._execute(
+            """
+            INSERT INTO reading_sessions
+            (id, book_id, day_iso, started_at, ended_at, active_seconds, synced)
+            VALUES (?,?,?,?,?,?,?)
+            ON CONFLICT(id) DO UPDATE SET
+              ended_at=excluded.ended_at,
+              active_seconds=excluded.active_seconds,
+              synced=excluded.synced
+            """,
+            (s.id, s.book_id, s.day_iso, s.started_at, s.ended_at,
+             s.active_seconds, int(s.synced)),
+        )
+
+    def sessions_for_book(self, book_id: str) -> List[ReadingSession]:
+        rows = self._query(
+            "SELECT * FROM reading_sessions WHERE book_id = ? ORDER BY started_at",
+            (book_id,),
+        )
+        return [self._row_to_session(r) for r in rows]
+
+    def all_sessions(self) -> List[ReadingSession]:
+        rows = self._query("SELECT * FROM reading_sessions ORDER BY started_at")
+        return [self._row_to_session(r) for r in rows]
+
+    def seconds_by_day(self) -> dict[str, float]:
+        rows = self._query(
+            "SELECT day_iso, SUM(active_seconds) AS total "
+            "FROM reading_sessions GROUP BY day_iso"
+        )
+        return {r["day_iso"]: float(r["total"] or 0.0) for r in rows}
+
+    def seconds_by_day_for_book(self, book_id: str) -> dict[str, float]:
+        rows = self._query(
+            "SELECT day_iso, SUM(active_seconds) AS total "
+            "FROM reading_sessions WHERE book_id = ? GROUP BY day_iso",
+            (book_id,),
+        )
+        return {r["day_iso"]: float(r["total"] or 0.0) for r in rows}
+
+    def unsynced_sessions(self) -> List[ReadingSession]:
+        rows = self._query("SELECT * FROM reading_sessions WHERE synced = 0")
+        return [self._row_to_session(r) for r in rows]
+
+    def mark_session_synced(self, session_id: str) -> None:
+        self._execute(
+            "UPDATE reading_sessions SET synced = 1 WHERE id = ?", (session_id,)
+        )
+
+    @staticmethod
+    def _row_to_session(r: sqlite3.Row) -> ReadingSession:
+        return ReadingSession(
+            id=r["id"], book_id=r["book_id"], day_iso=r["day_iso"],
+            started_at=r["started_at"], ended_at=r["ended_at"],
+            active_seconds=r["active_seconds"], synced=bool(r["synced"]),
         )

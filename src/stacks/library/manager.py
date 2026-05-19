@@ -15,8 +15,9 @@ from ..async_utils import run_in_background
 from ..jellyfin.client import JellyfinAuthError, JellyfinBook, JellyfinClient
 from ..settings import Settings, user_cache_dir, user_data_dir
 from .database import Database
-from .models import Bookmark, Highlight, LocalBook, ReadingProgress
+from .models import Bookmark, Highlight, LocalBook, ReadingProgress, ReadingSession
 from .secret import clear_token, lookup_token, store_token
+from .sessions import SessionTracker
 from .sync import SyncEngine
 
 log = logging.getLogger(__name__)
@@ -31,6 +32,10 @@ class LibraryManager:
         os.makedirs(self.covers_dir, exist_ok=True)
         self.db = Database(os.path.join(user_data_dir(), "stacks.db"))
         self.sync = SyncEngine(self.db)
+        # Default predicate counts the session as active whenever it's running;
+        # the window installs a tighter predicate that also checks focus +
+        # which view is on top.
+        self.sessions = SessionTracker(self.db, is_active=lambda: True)
         self._client: JellyfinClient | None = None
         self._cover_pool = ThreadPoolExecutor(
             max_workers=4, thread_name_prefix="stacks-cover"
@@ -330,3 +335,20 @@ class LibraryManager:
 
     def bookmarks(self, book_id: str) -> List[Bookmark]:
         return self.db.bookmarks_for_book(book_id)
+
+    # Reading sessions ----------------------------------------------------------------
+
+    def start_reading_session(self, book_id: str) -> None:
+        self.sessions.start(book_id)
+
+    def end_reading_session(self) -> None:
+        self.sessions.end()
+
+    def reading_sessions(self) -> List[ReadingSession]:
+        return self.db.all_sessions()
+
+    def reading_seconds_by_day(self) -> dict[str, float]:
+        return self.db.seconds_by_day()
+
+    def reading_seconds_by_day_for_book(self, book_id: str) -> dict[str, float]:
+        return self.db.seconds_by_day_for_book(book_id)

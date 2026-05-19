@@ -6,6 +6,7 @@ blueprint_sources = files(
   'login.blp',
   'library.blp',
   'reader.blp',
+  'stats.blp',
   'help-overlay.blp',
 )
 

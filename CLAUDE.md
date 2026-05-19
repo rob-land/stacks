@@ -62,10 +62,11 @@ src/
 ├── stacks.in               Launcher script (processed by Meson)
 ├── jellyfin/               Jellyfin REST client + discovery (UDP / mDNS)
 ├── library/                Local library, SQLite, sync, libsecret bridge
+│   └── sessions.py         Reading-session tracker (15s tick, focus-gated)
 ├── reader/                 EPUB parsing, document model
 ├── annotations/            Highlights, notes, bookmarks UI helpers
 ├── dictionary/             Wiktionary / DictionaryAPI.dev lookups
-└── widgets/                Login, library, and reader views
+└── widgets/                Login, library, reader, and stats views
 data/
 ├── ui/                     GTK4 UI template files (.ui XML)
 ├── js/, css/               In-WebView reader assets
@@ -166,6 +167,26 @@ colors collapsed to bottom-border stroke styles (solid/dashed/dotted/
 double for yellow/green/blue/pink). Python disables WebKit's smooth
 scrolling and switches the selection-toolbar `Revealer` to
 `RevealerTransitionType.NONE`.
+
+## Reading-session statistics
+
+Local-only for now, sync-ready. `library/sessions.py` opens a
+`ReadingSession` on `load_book`, ticks every 15 s, and only adds
+`active_seconds` while the window has focus AND the reader view is on
+top (predicate installed by `StacksWindow`). Each tick upserts the row,
+so an abrupt exit loses ≤15 s. Sessions are flushed on back / sign-out
+/ session-expired / window close-request, and roll over to a new row
+at midnight so per-day aggregation stays simple.
+
+The `synced` flag mirrors the highlight/bookmark pattern. When sync
+ships, `_sync_sessions()` follows the same `DisplayPreferences/stacks.*`
+pattern under a new `stacks.sessions.<book_id>` key — no schema change
+required.
+
+The "Stats" tab (`widgets/stats_view.py`, `data/ui/stats.blp`) renders
+today vs yesterday, this-week, this-month vs prior 30 days, all-time,
+current/longest streak, best day, top-5 books, and a last-14-days list.
+Refreshes on tab activation, not on every progress event.
 
 ## Things to watch out for
 

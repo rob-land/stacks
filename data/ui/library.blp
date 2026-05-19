@@ -159,6 +159,18 @@ template $StacksLibraryView: Adw.Bin {
           }
 
           Adw.ViewStackPage {
+            name: "stats";
+            title: _("Stats");
+            icon-name: "x-office-spreadsheet-symbolic";
+
+            child: Box stats_container {
+              orientation: vertical;
+              hexpand: true;
+              vexpand: true;
+            };
+          }
+
+          Adw.ViewStackPage {
             name: "all";
             title: _("All");
             icon-name: "view-grid-symbolic";

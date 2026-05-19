@@ -33,6 +33,12 @@ class StacksWindow(Adw.ApplicationWindow):
         self._library_view: StacksLibraryView | None = None
         self._reader_view: StacksReaderView | None = None
 
+        # Reading-session tracker only counts time when the window is focused
+        # and the reader view is on top — keeps "30 minutes today" honest if
+        # the user switched apps or popped open the library mid-read.
+        self.library_manager.sessions.set_active_predicate(self._reader_is_active)
+        self.connect("close-request", self._on_close_request)
+
         self._install_help_overlay()
         self._connect_existing_account_or_login()
 
@@ -61,6 +67,9 @@ class StacksWindow(Adw.ApplicationWindow):
 
     def show_library(self) -> None:
         log.info("show_library")
+        # Leaving the reader (back button, sign out, etc.) closes the session
+        # so its active_seconds get flushed to the DB.
+        self.library_manager.end_reading_session()
         if self._library_view is None:
             self._library_view = StacksLibraryView(window=self)
             self.main_stack.add_named(self._library_view, "library")
@@ -76,6 +85,7 @@ class StacksWindow(Adw.ApplicationWindow):
         self.main_stack.set_visible_child_name("login")
 
     def sign_out(self) -> None:
+        self.library_manager.end_reading_session()
         # Fire-and-forget the logout POST off-main-thread so a slow or
         # unreachable server doesn't freeze the UI; we don't care about
         # the result — local state clears immediately either way.
@@ -98,6 +108,7 @@ class StacksWindow(Adw.ApplicationWindow):
 
     def handle_session_expired(self) -> None:
         """Drop the stale token and bounce the user back to login."""
+        self.library_manager.end_reading_session()
         self.client = None
         self.library_manager.forget_credentials()
         self.show_login()
@@ -136,3 +147,15 @@ class StacksWindow(Adw.ApplicationWindow):
     def _on_book_activated(self, _view, book) -> None:
         log.info("book-activated signal received: %s", book.item_id)
         self.show_reader(book)
+
+    def _reader_is_active(self) -> bool:
+        return (
+            self.is_active()
+            and self.main_stack.get_visible_child_name() == "reader"
+        )
+
+    def _on_close_request(self, *_args) -> bool:
+        # GTK delivers close-request before the window tears down, giving us a
+        # last chance to flush the in-flight reading session to disk.
+        self.library_manager.end_reading_session()
+        return False  # let GTK proceed with the close

@@ -3,6 +3,7 @@ widgets_sources = [
   'login_view.py',
   'library_view.py',
   'reader_view.py',
+  'stats_view.py',
   'book_card.py',
   'dictionary_popover.py',
 ]

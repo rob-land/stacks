@@ -8,11 +8,12 @@ packaged as a Flatpak on top of the GNOME 50 SDK.
 
 - Discover Jellyfin servers on the local network (UDP broadcast and mDNS)
   or enter a server URL manually, then sign in with username + password.
-- Three browsing tabs once signed in: **Reading** (currently in-progress
+- Four browsing tabs once signed in: **Reading** (currently in-progress
   books, sorted by most recently opened), **Authors** (alphabetical by
-  surname; tap an author to drill into their books in title order), and
-  **All** for the flat grid. Search filters every tab, case- and
-  accent-insensitive.
+  surname; tap an author to drill into their books in title order),
+  **Stats** (reading-time totals, comparisons, streaks, most-read
+  books), and **All** for the flat grid. Search filters every tab,
+  case- and accent-insensitive.
 - Library populates incrementally — the local cache paints first, then
   pages of remote metadata stream in (200 books at a time) so even
   thousand-book libraries stay responsive. Cover thumbnails prefetch
@@ -33,6 +34,11 @@ packaged as a Flatpak on top of the GNOME 50 SDK.
   installations can pick them up.
 - Long-press a word (or double-click on desktop) to look up a definition
   via Wiktionary or [DictionaryAPI.dev](https://dictionaryapi.dev/).
+- Tracks how long you actually spend reading (focus- and visibility-
+  gated, so background time doesn't count), surfacing today-vs-yesterday
+  / this-month / streak / best-day stats in the Stats tab. Stored
+  locally in SQLite; the storage shape is sync-ready for a future
+  cross-device push.
 - Adaptive UI down to 360 px wide for Phosh.
 - Follow the system light/dark theme, or pin Stacks to light or dark in
   Preferences. Reader text styling, font, line-height and margins are

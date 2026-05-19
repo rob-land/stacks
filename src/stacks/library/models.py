@@ -164,3 +164,41 @@ class ReadingProgress:
     overall_percent: float
     updated_at: float = field(default_factory=time.time)
     synced: bool = False
+
+
+@dataclass
+class ReadingSession:
+    """One continuous span of reading for a single book.
+
+    `active_seconds` is the wall-time the user was actually engaged with the
+    reader (window focused, reader view active) — not the full
+    `ended_at - started_at` gap, which would inflate counts during pauses.
+
+    `day_iso` is the local calendar date the session *started*. Sessions that
+    span midnight all count toward their start day; the alternative (splitting
+    at midnight) buys negligible accuracy for the corner case it covers.
+    """
+
+    id: str
+    book_id: str
+    day_iso: str
+    started_at: float
+    ended_at: float
+    active_seconds: float
+    synced: bool = False
+
+    @classmethod
+    def new(cls, book_id: str, now: Optional[float] = None) -> "ReadingSession":
+        ts = now if now is not None else time.time()
+        return cls(
+            id=str(uuid.uuid4()),
+            book_id=book_id,
+            day_iso=_local_day_iso(ts),
+            started_at=ts,
+            ended_at=ts,
+            active_seconds=0.0,
+        )
+
+
+def _local_day_iso(ts: float) -> str:
+    return time.strftime("%Y-%m-%d", time.localtime(ts))

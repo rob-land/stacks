@@ -1,0 +1,98 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $StacksStatsView: Adw.Bin {
+  child: Stack stats_stack {
+    StackPage {
+      name: "empty";
+
+      child: Adw.StatusPage {
+        icon-name: "x-office-spreadsheet-symbolic";
+        title: _("No reading time yet");
+        description: _("Open a book and start reading — your stats will land here.");
+      };
+    }
+
+    StackPage {
+      name: "stats";
+
+      child: ScrolledWindow {
+        hscrollbar-policy: never;
+
+        Adw.Clamp {
+          maximum-size: 720;
+          tightening-threshold: 480;
+
+          Box {
+            orientation: vertical;
+            spacing: 18;
+            margin-top: 18;
+            margin-bottom: 18;
+            margin-start: 18;
+            margin-end: 18;
+
+            Adw.PreferencesGroup {
+              title: _("At a glance");
+
+              Adw.ActionRow today_row {
+                title: _("Today");
+              }
+
+              Adw.ActionRow yesterday_row {
+                title: _("Yesterday");
+              }
+
+              Adw.ActionRow week_row {
+                title: _("This week");
+              }
+
+              Adw.ActionRow month_row {
+                title: _("This month");
+              }
+
+              Adw.ActionRow all_time_row {
+                title: _("All time");
+              }
+            }
+
+            Adw.PreferencesGroup {
+              title: _("Streaks");
+
+              Adw.ActionRow current_streak_row {
+                title: _("Current streak");
+              }
+
+              Adw.ActionRow longest_streak_row {
+                title: _("Longest streak");
+              }
+
+              Adw.ActionRow best_day_row {
+                title: _("Best day");
+              }
+            }
+
+            Adw.PreferencesGroup top_books_group {
+              title: _("Most-read books");
+
+              ListBox top_books_list {
+                selection-mode: none;
+
+                styles ["boxed-list"]
+              }
+            }
+
+            Adw.PreferencesGroup {
+              title: _("Last 14 days");
+
+              ListBox recent_days_list {
+                selection-mode: none;
+
+                styles ["boxed-list"]
+              }
+            }
+          }
+        }
+      };
+    }
+  };
+}
