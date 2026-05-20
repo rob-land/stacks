@@ -12,10 +12,10 @@ from .const import APP_ID
 class Settings:
     """Thin wrapper around the application's GSettings schema."""
 
-    _instance: "Settings | None" = None
+    _instance: Settings | None = None
 
     @classmethod
-    def get_default(cls) -> "Settings":
+    def get_default(cls) -> Settings:
         if cls._instance is None:
             cls._instance = cls()
         return cls._instance

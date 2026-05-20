@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, List, Optional
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -27,20 +27,20 @@ log = logging.getLogger(__name__)
 @dataclass
 class Sense:
     part_of_speech: str
-    definitions: List[str] = field(default_factory=list)
-    examples: List[str] = field(default_factory=list)
+    definitions: list[str] = field(default_factory=list)
+    examples: list[str] = field(default_factory=list)
 
 
 @dataclass
 class Definition:
     word: str
     pronunciation: str
-    senses: List[Sense]
+    senses: list[Sense]
     source: str
     source_url: str
 
 
-def lookup_async(word: str, on_done: Callable[[Optional[Definition], Optional[Exception]], None]) -> None:
+def lookup_async(word: str, on_done: Callable[[Definition | None, Exception | None], None]) -> None:
     settings = Settings.get_default()
     source = settings.dictionary_source
 
@@ -68,7 +68,7 @@ def _lookup_wiktionary(word: str) -> Definition:
     quoted = quote(word.lower())
     url = f"https://en.wiktionary.org/api/rest_v1/page/definition/{quoted}"
     payload = _http_get_json(url)
-    senses: List[Sense] = []
+    senses: list[Sense] = []
     for entries in payload.values():
         for entry in entries:
             sense = Sense(part_of_speech=entry.get("partOfSpeech") or "")

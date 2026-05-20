@@ -4,19 +4,18 @@ from __future__ import annotations
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import List, Optional
 
 
 @dataclass
 class LocalBook:
     item_id: str
     title: str
-    authors: List[str]
+    authors: list[str]
     series: str
     overview: str
     file_format: str
     file_path: str
-    cover_path: Optional[str]
+    cover_path: str | None
     server_url: str
     progress: float = 0.0
     downloaded: bool = False
@@ -107,7 +106,7 @@ class Highlight:
     synced: bool = False
 
     @classmethod
-    def new(cls, book_id: str, chapter_index: int, descriptor: dict, *, color: str = "yellow", note: str = "") -> "Highlight":
+    def new(cls, book_id: str, chapter_index: int, descriptor: dict, *, color: str = "yellow", note: str = "") -> Highlight:
         return cls(
             id=str(uuid.uuid4()),
             book_id=book_id,
@@ -145,7 +144,7 @@ class Bookmark:
     synced: bool = False
 
     @classmethod
-    def new(cls, book_id: str, chapter_index: int, scroll_y: int, anchor_path: str, label: str = "") -> "Bookmark":
+    def new(cls, book_id: str, chapter_index: int, scroll_y: int, anchor_path: str, label: str = "") -> Bookmark:
         return cls(
             id=str(uuid.uuid4()),
             book_id=book_id,
@@ -188,7 +187,7 @@ class ReadingSession:
     synced: bool = False
 
     @classmethod
-    def new(cls, book_id: str, now: Optional[float] = None) -> "ReadingSession":
+    def new(cls, book_id: str, now: float | None = None) -> ReadingSession:
         ts = now if now is not None else time.time()
         return cls(
             id=str(uuid.uuid4()),

@@ -21,8 +21,8 @@ from __future__ import annotations
 import logging
 import os
 import socket
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Callable, Iterable, Iterator, List, Optional
 from urllib.parse import urljoin
 
 import requests
@@ -45,13 +45,13 @@ class JellyfinBook:
     name: str
     sort_name: str
     series: str
-    authors: List[str]
+    authors: list[str]
     overview: str
     file_format: str
     file_size: int
     tag_etag: str
     server_played_pct: float
-    cover_url: Optional[str]
+    cover_url: str | None
 
 
 class JellyfinError(Exception):
@@ -188,14 +188,14 @@ class JellyfinClient:
 
     # Library ------------------------------------------------------------------------
 
-    def list_books(self) -> List[JellyfinBook]:
+    def list_books(self) -> list[JellyfinBook]:
         return list(self.iter_books())
 
     def iter_books(
         self,
         *,
         page_size: int = 200,
-        on_page: Optional[Callable[[List[JellyfinBook], int, int], bool]] = None,
+        on_page: Callable[[list[JellyfinBook], int, int], bool] | None = None,
     ) -> Iterator[JellyfinBook]:
         """Yield books from Jellyfin in pages.
 

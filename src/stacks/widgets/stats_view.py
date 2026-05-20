@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import logging
 from datetime import date, timedelta
-from typing import Dict, Optional, Tuple
 
 from gi.repository import Adw, GLib, Gtk
 
@@ -105,7 +104,7 @@ class StacksStatsView(Adw.Bin):
         if not sessions:
             self.top_books_group.set_visible(False)
             return
-        totals: Dict[str, float] = {}
+        totals: dict[str, float] = {}
         for s in sessions:
             totals[s.book_id] = totals.get(s.book_id, 0.0) + s.active_seconds
         # Resolve titles via the local book store so we display something
@@ -115,7 +114,7 @@ class StacksStatsView(Adw.Bin):
         for book_id, secs in ordered:
             if secs <= 0:
                 continue
-            book: Optional[LocalBook] = self.manager.get_local_book(book_id)
+            book: LocalBook | None = self.manager.get_local_book(book_id)
             title = book.title if book else book_id
             subtitle = ", ".join(book.authors) if book and book.authors else ""
             row = Adw.ActionRow(
@@ -129,7 +128,7 @@ class StacksStatsView(Adw.Bin):
             any_shown = True
         self.top_books_group.set_visible(any_shown)
 
-    def _populate_recent_days(self, by_day: Dict[str, float], today: date) -> None:
+    def _populate_recent_days(self, by_day: dict[str, float], today: date) -> None:
         _clear(self.recent_days_list)
         peak = max(by_day.values(), default=0.0) or 1.0
         for offset in range(0, 14):
@@ -190,8 +189,8 @@ def _format_days(count: int) -> str:
 
 
 def _window_total(
-    by_day: Dict[str, float], end_day: date, *, days: int
-) -> Tuple[float, float]:
+    by_day: dict[str, float], end_day: date, *, days: int
+) -> tuple[float, float]:
     total = 0.0
     for offset in range(days):
         day = end_day - timedelta(days=offset)
@@ -199,7 +198,7 @@ def _window_total(
     return total, total / days
 
 
-def _streaks(by_day: Dict[str, float], today: date) -> Tuple[int, int]:
+def _streaks(by_day: dict[str, float], today: date) -> tuple[int, int]:
     """Return (current, longest) streaks of consecutive days with reading.
 
     Current streak counts today if there's reading today, otherwise picks up
@@ -222,7 +221,7 @@ def _streaks(by_day: Dict[str, float], today: date) -> Tuple[int, int]:
     longest = 0
     sorted_days = sorted(date.fromisoformat(d) for d in days_with_reading)
     run = 0
-    prev: Optional[date] = None
+    prev: date | None = None
     for d in sorted_days:
         if prev is not None and (d - prev).days == 1:
             run += 1
@@ -233,7 +232,7 @@ def _streaks(by_day: Dict[str, float], today: date) -> Tuple[int, int]:
     return current, longest
 
 
-def _best_day(by_day: Dict[str, float]) -> Tuple[Optional[date], float]:
+def _best_day(by_day: dict[str, float]) -> tuple[date | None, float]:
     best_iso, best_secs = None, 0.0
     for iso, secs in by_day.items():
         if secs > best_secs:

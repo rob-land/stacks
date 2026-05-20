@@ -15,12 +15,11 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from typing import Iterable
 
 from ..async_utils import run_in_background
 from ..jellyfin.client import JellyfinClient
 from .database import Database
-from .models import Bookmark, Highlight, ReadingProgress
+from .models import Bookmark, Highlight
 
 log = logging.getLogger(__name__)
 

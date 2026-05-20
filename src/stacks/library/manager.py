@@ -6,13 +6,13 @@ import os
 import shutil
 import threading
 import time
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from typing import Callable, List, Optional, Sequence
 
 from gi.repository import GLib
 
 from ..async_utils import run_in_background
-from ..jellyfin.client import JellyfinAuthError, JellyfinBook, JellyfinClient
+from ..jellyfin.client import JellyfinBook, JellyfinClient
 from ..settings import Settings, user_cache_dir, user_data_dir
 from .database import Database
 from .models import Bookmark, Highlight, LocalBook, ReadingProgress, ReadingSession
@@ -59,7 +59,7 @@ class LibraryManager:
         self.settings.username = username
         store_token(self.settings.server_url, username, token)
 
-    def load_token(self) -> Optional[str]:
+    def load_token(self) -> str | None:
         username = self.settings.username
         url = self.settings.server_url
         if not username or not url:
@@ -74,13 +74,13 @@ class LibraryManager:
 
     # Library --------------------------------------------------------------------------
 
-    def local_books(self) -> List[LocalBook]:
+    def local_books(self) -> list[LocalBook]:
         return self.db.all_books()
 
-    def get_local_book(self, item_id: str) -> Optional[LocalBook]:
+    def get_local_book(self, item_id: str) -> LocalBook | None:
         return self.db.get_book(item_id)
 
-    def merge_remote(self, remote_books: Sequence[JellyfinBook]) -> List[LocalBook]:
+    def merge_remote(self, remote_books: Sequence[JellyfinBook]) -> list[LocalBook]:
         existing = {b.item_id: b for b in self.db.all_books()}
         merged: list[LocalBook] = []
         for r in remote_books:
@@ -109,7 +109,7 @@ class LibraryManager:
             merged.append(local)
         return merged
 
-    def fetch_remote_books_async(self, callback: Callable[[List[LocalBook] | None, Exception | None], None]) -> None:
+    def fetch_remote_books_async(self, callback: Callable[[list[LocalBook] | None, Exception | None], None]) -> None:
         if self._client is None:
             callback(None, RuntimeError("Not signed in"))
             return
@@ -118,7 +118,7 @@ class LibraryManager:
             try:
                 merged_all: list[LocalBook] = []
 
-                def on_page(page: List[JellyfinBook], fetched: int, total: int) -> bool:
+                def on_page(page: list[JellyfinBook], fetched: int, total: int) -> bool:
                     merged = self.merge_remote(page)
                     merged_all.extend(merged)
                     return True
@@ -135,8 +135,8 @@ class LibraryManager:
 
     def fetch_remote_books_paginated_async(
         self,
-        on_page: Callable[[List[LocalBook], int, int], None],
-        on_done: Callable[[Optional[Exception]], None],
+        on_page: Callable[[list[LocalBook], int, int], None],
+        on_done: Callable[[Exception | None], None],
     ) -> None:
         """Stream remote books in pages, calling ``on_page`` per batch.
 
@@ -150,7 +150,7 @@ class LibraryManager:
 
         def worker() -> None:
             try:
-                def page_cb(page: List[JellyfinBook], fetched: int, total: int) -> bool:
+                def page_cb(page: list[JellyfinBook], fetched: int, total: int) -> bool:
                     merged = self.merge_remote(page)
                     GLib.idle_add(lambda: (on_page(merged, fetched, total), False)[1])
                     return True
@@ -166,7 +166,7 @@ class LibraryManager:
 
     # Cover prefetch -----------------------------------------------------------------
 
-    def cover_path_for(self, book: LocalBook) -> Optional[str]:
+    def cover_path_for(self, book: LocalBook) -> str | None:
         if book.cover_path and os.path.exists(book.cover_path):
             return book.cover_path
         return None
@@ -174,7 +174,7 @@ class LibraryManager:
     def prefetch_cover_async(
         self,
         book: LocalBook,
-        on_ready: Callable[[LocalBook, Optional[str]], None],
+        on_ready: Callable[[LocalBook, str | None], None],
     ) -> None:
         """Download a small cover thumbnail in the background, if missing.
 
@@ -217,7 +217,7 @@ class LibraryManager:
         self,
         book: LocalBook,
         on_progress: Callable[[float], None] | None = None,
-        on_done: Callable[[Optional[Exception]], None] | None = None,
+        on_done: Callable[[Exception | None], None] | None = None,
     ) -> None:
         if self._client is None:
             if on_done:
@@ -261,7 +261,7 @@ class LibraryManager:
 
         run_in_background(worker)
 
-    def import_local(self, path: str) -> Optional[LocalBook]:
+    def import_local(self, path: str) -> LocalBook | None:
         if not os.path.isfile(path):
             return None
         item_id = f"local:{os.path.basename(path)}"
@@ -302,12 +302,12 @@ class LibraryManager:
         self.db.touch_book(book_id, time.time())
         self.sync.schedule()
 
-    def load_progress(self, book_id: str) -> Optional[ReadingProgress]:
+    def load_progress(self, book_id: str) -> ReadingProgress | None:
         return self.db.load_progress(book_id)
 
     # Annotations --------------------------------------------------------------------
 
-    def highlights_for_chapter(self, book_id: str, chapter_index: int) -> List[Highlight]:
+    def highlights_for_chapter(self, book_id: str, chapter_index: int) -> list[Highlight]:
         return self.db.highlights_for_chapter(book_id, chapter_index)
 
     def add_highlight(self, highlight: Highlight) -> None:
@@ -322,7 +322,7 @@ class LibraryManager:
         self.db.delete_highlight(highlight_id)
         self.sync.schedule()
 
-    def all_highlights(self, book_id: str) -> List[Highlight]:
+    def all_highlights(self, book_id: str) -> list[Highlight]:
         return self.db.highlights_for_book(book_id)
 
     def add_bookmark(self, bookmark: Bookmark) -> None:
@@ -333,7 +333,7 @@ class LibraryManager:
         self.db.delete_bookmark(bookmark_id)
         self.sync.schedule()
 
-    def bookmarks(self, book_id: str) -> List[Bookmark]:
+    def bookmarks(self, book_id: str) -> list[Bookmark]:
         return self.db.bookmarks_for_book(book_id)
 
     # Reading sessions ----------------------------------------------------------------
@@ -344,7 +344,7 @@ class LibraryManager:
     def end_reading_session(self) -> None:
         self.sessions.end()
 
-    def reading_sessions(self) -> List[ReadingSession]:
+    def reading_sessions(self) -> list[ReadingSession]:
         return self.db.all_sessions()
 
     def reading_seconds_by_day(self) -> dict[str, float]:

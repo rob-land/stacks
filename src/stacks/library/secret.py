@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-from typing import Optional
 
 from ..settings import user_data_dir
 
@@ -104,7 +103,7 @@ def store_token(server_url: str, username: str, token: str) -> None:
         log.exception("Failed to write fallback credentials file")
 
 
-def lookup_token(server_url: str, username: str) -> Optional[str]:
+def lookup_token(server_url: str, username: str) -> str | None:
     if _LIBSECRET_AVAILABLE:
         try:
             tok = Secret.password_lookup_sync(

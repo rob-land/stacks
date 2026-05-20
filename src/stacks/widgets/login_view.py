@@ -7,7 +7,6 @@ primary auth path; "Use a password instead" reveals the password form.
 from __future__ import annotations
 
 import logging
-from typing import Optional
 
 from gi.repository import Adw, Gdk, GLib, GObject, Gtk
 
@@ -65,9 +64,9 @@ class StacksLoginView(Adw.Bin):
         self._discovered_rows: list[Adw.ActionRow] = []
         self._discovered_urls: set[str] = set()
 
-        self._selected_url: Optional[str] = None
+        self._selected_url: str | None = None
         self._qc_client: JellyfinClient | None = None
-        self._qc_secret: Optional[str] = None
+        self._qc_secret: str | None = None
         self._qc_poll_source: int = 0
         self._qc_cancelled = False
 

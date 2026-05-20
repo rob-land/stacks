@@ -12,9 +12,8 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Optional
 
-from gi.repository import GObject, Gdk, GdkPixbuf, Gtk
+from gi.repository import Gdk, GdkPixbuf, GObject, Gtk
 
 log = logging.getLogger(__name__)
 
@@ -98,7 +97,7 @@ class BookCard(Gtk.Button):
 
     # Public ------------------------------------------------------------------
 
-    def set_cover_path(self, path: Optional[str]) -> None:
+    def set_cover_path(self, path: str | None) -> None:
         if not path or not os.path.exists(path):
             return
         try:

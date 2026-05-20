@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import logging
 import unicodedata
-from typing import Dict, List, Optional
 
 from gi.repository import Adw, GLib, GObject, Gtk
 
@@ -65,8 +64,8 @@ class StacksLibraryView(Adw.Bin):
         self.view_stack.connect("notify::visible-child-name", self._on_tab_changed)
 
         self._search_query = ""
-        self._cards_by_id: Dict[str, BookCard] = {}
-        self._all_books: List[LocalBook] = []
+        self._cards_by_id: dict[str, BookCard] = {}
+        self._all_books: list[LocalBook] = []
         self._loaded_local_once = False
         self._stats_view = StacksStatsView(window=window)
         self.stats_container.append(self._stats_view)
@@ -90,7 +89,7 @@ class StacksLibraryView(Adw.Bin):
             self._show_loading_indicators()
         self._loaded_local_once = True
 
-        def on_page(merged: List[LocalBook], fetched: int, total: int) -> None:
+        def on_page(merged: list[LocalBook], fetched: int, total: int) -> None:
             self._merge_into_state(merged)
             # Mark every grid dirty, but only re-render the lightweight ones
             # mid-sync (Reading + Authors). Rebuilding the All grid on every
@@ -110,7 +109,7 @@ class StacksLibraryView(Adw.Bin):
             else:
                 self.loading_banner.set_visible(False)
 
-        def on_done(error: Optional[Exception]) -> None:
+        def on_done(error: Exception | None) -> None:
             self.loading_banner.set_visible(False)
             self._mark_dirty()
             self._render_active_tab()
@@ -157,7 +156,7 @@ class StacksLibraryView(Adw.Bin):
             self.authors_stack.set_visible_child_name("loading")
             self.all_stack.set_visible_child_name("loading")
 
-    def _merge_into_state(self, page: List[LocalBook]) -> None:
+    def _merge_into_state(self, page: list[LocalBook]) -> None:
         index = {b.item_id: i for i, b in enumerate(self._all_books)}
         for book in page:
             if book.item_id in index:
@@ -165,7 +164,7 @@ class StacksLibraryView(Adw.Bin):
             else:
                 self._all_books.append(book)
 
-    def _kickoff_cover_prefetch(self, books: List[LocalBook]) -> None:
+    def _kickoff_cover_prefetch(self, books: list[LocalBook]) -> None:
         for book in books:
             self._kickoff_cover_for(book)
 
@@ -213,7 +212,7 @@ class StacksLibraryView(Adw.Bin):
         self._mark_dirty()
         self._render_active_tab()
 
-    def _filter_books(self, books: List[LocalBook]) -> List[LocalBook]:
+    def _filter_books(self, books: list[LocalBook]) -> list[LocalBook]:
         if not self._search_query:
             return books
         q = _normalize(self._search_query)
@@ -255,7 +254,7 @@ class StacksLibraryView(Adw.Bin):
     def _populate_flow_chunked(
         self,
         flow: Gtk.FlowBox,
-        books: List[LocalBook],
+        books: list[LocalBook],
         *,
         token_attr: str,
         chunk: int,
@@ -296,7 +295,7 @@ class StacksLibraryView(Adw.Bin):
             GLib.idle_add(step, priority=GLib.PRIORITY_DEFAULT_IDLE)
 
     def _render_authors(self) -> None:
-        groups: Dict[str, List[LocalBook]] = {}
+        groups: dict[str, list[LocalBook]] = {}
         for book in self._all_books:
             author = book.primary_author or "Unknown author"
             groups.setdefault(author, []).append(book)
@@ -335,7 +334,7 @@ class StacksLibraryView(Adw.Bin):
 
         self.authors_stack.set_visible_child_name("list")
 
-    def _open_author(self, author: str, books: List[LocalBook]) -> None:
+    def _open_author(self, author: str, books: list[LocalBook]) -> None:
         page = _AuthorPage(author=author, books=books, parent=self)
         self.nav_view.push(page)
 
@@ -390,7 +389,7 @@ class _AuthorPage(Adw.NavigationPage):
 
     __gtype_name__ = "StacksAuthorPage"
 
-    def __init__(self, *, author: str, books: List[LocalBook], parent: StacksLibraryView) -> None:
+    def __init__(self, *, author: str, books: list[LocalBook], parent: StacksLibraryView) -> None:
         super().__init__(title=author, tag=f"author:{author}")
         self._parent = parent
 

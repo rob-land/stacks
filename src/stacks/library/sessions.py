@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from gi.repository import GLib
 
@@ -35,7 +35,7 @@ class SessionTracker:
     def __init__(self, db: Database, is_active: Callable[[], bool]) -> None:
         self.db = db
         self._is_active = is_active
-        self._session: Optional[ReadingSession] = None
+        self._session: ReadingSession | None = None
         self._last_tick: float = 0.0
         self._timer_id: int = 0
 

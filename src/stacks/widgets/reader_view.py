@@ -3,14 +3,13 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Optional
 
-from gi.repository import Adw, Gdk, GLib, GObject, Gio, Gtk, WebKit
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, WebKit
 
 from ..annotations.controller import AnnotationController
 from ..dictionary.lookup import lookup_async
 from ..library.models import Bookmark, Highlight, LocalBook
-from ..reader.epub import Book, Chapter, TocEntry, open_book
+from ..reader.epub import Book, TocEntry, open_book
 from ..settings import Settings
 from .dictionary_popover import DictionaryPopover
 
@@ -83,10 +82,10 @@ class StacksReaderView(Adw.Bin):
         self.manager = window.library_manager
         self.annotations = AnnotationController(self.manager)
 
-        self.book: Optional[LocalBook] = None
-        self.parsed: Optional[Book] = None
+        self.book: LocalBook | None = None
+        self.parsed: Book | None = None
         self.chapter_index: int = 0
-        self.current_selection: Optional[dict] = None
+        self.current_selection: dict | None = None
         self.dictionary_popover = DictionaryPopover()
         self.dictionary_popover.set_parent(self)
         self.dictionary_popover.set_position(Gtk.PositionType.TOP)

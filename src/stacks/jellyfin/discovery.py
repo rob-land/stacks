@@ -15,8 +15,8 @@ import json
 import logging
 import socket
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, List
 
 log = logging.getLogger(__name__)
 
@@ -94,7 +94,7 @@ class ServerDiscovery:
             while True:
                 try:
                     data, addr = sock.recvfrom(4096)
-                except socket.timeout:
+                except TimeoutError:
                     return
                 try:
                     payload = json.loads(data.decode("utf-8", errors="replace"))
@@ -116,7 +116,7 @@ class ServerDiscovery:
             log.debug("zeroconf not installed; skipping mDNS discovery")
             return
 
-        results: List[DiscoveredServer] = []
+        results: list[DiscoveredServer] = []
         zc = Zeroconf()
 
         class _Listener:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 
-from gi.repository import Adw, Gio, GObject, Gtk
+from gi.repository import Adw, Gtk
 
 from .jellyfin.client import JellyfinClient
 from .library.manager import LibraryManager
@@ -49,7 +49,6 @@ class StacksWindow(Adw.ApplicationWindow):
         self.toast_overlay.add_toast(toast)
 
     def open_local_book(self, path: str) -> None:
-        from .library.models import LocalBook
         book = self.library_manager.import_local(path)
         if book is None:
             self.show_toast("Could not open that book")

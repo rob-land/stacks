@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, Gtk
 
 from ..library.manager import LibraryManager
 from ..library.models import Bookmark, Highlight

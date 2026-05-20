@@ -12,7 +12,6 @@ import posixpath
 import re
 import zipfile
 from dataclasses import dataclass, field
-from typing import List, Optional
 from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 
@@ -32,7 +31,7 @@ class TocEntry:
     title: str
     href: str
     chapter_index: int = -1
-    children: List["TocEntry"] = field(default_factory=list)
+    children: list[TocEntry] = field(default_factory=list)
 
 
 @dataclass
@@ -50,11 +49,11 @@ class Chapter:
 @dataclass
 class Book:
     title: str
-    authors: List[str]
+    authors: list[str]
     language: str
-    cover_html: Optional[str]
-    chapters: List[Chapter]
-    toc: List[TocEntry]
+    cover_html: str | None
+    chapters: list[Chapter]
+    toc: list[TocEntry]
     resources: dict  # path -> bytes (images, css)
     fixed_layout: bool = False
     rendition: dict = field(default_factory=dict)
@@ -83,7 +82,7 @@ def _load(zf: zipfile.ZipFile) -> Book:
 
     metadata = opf.find("opf:metadata", NS)
     title = _findtext(metadata, "dc:title") or "Untitled"
-    authors: List[str] = []
+    authors: list[str] = []
     if metadata is not None:
         for el in metadata.findall("dc:creator", NS):
             if el.text:
@@ -101,7 +100,7 @@ def _load(zf: zipfile.ZipFile) -> Book:
             "properties": item.get("properties", ""),
         }
 
-    spine_entries: List[tuple[str, str]] = []  # (idref, properties)
+    spine_entries: list[tuple[str, str]] = []  # (idref, properties)
     for itemref in opf.findall("opf:spine/opf:itemref", NS):
         # 'linear=no' items (e.g. footnotes only reachable from links) are skipped
         # from the read flow.
@@ -109,7 +108,7 @@ def _load(zf: zipfile.ZipFile) -> Book:
             continue
         spine_entries.append((itemref.get("idref"), itemref.get("properties", "") or ""))
 
-    chapters: List[Chapter] = []
+    chapters: list[Chapter] = []
     resources: dict[str, bytes] = {}
     for ch_index, (idref, properties) in enumerate(spine_entries):
         meta = manifest.get(idref)
@@ -167,7 +166,7 @@ def _parse_rendition(metadata) -> dict:
     return out
 
 
-def _findtext(parent, tag: str) -> Optional[str]:
+def _findtext(parent, tag: str) -> str | None:
     if parent is None:
         return None
     el = parent.find(tag, NS)
@@ -279,7 +278,7 @@ def _inline_stylesheets(head_html: str, current_file: str, zf: zipfile.ZipFile) 
     """
     if not head_html:
         return ""
-    chunks: List[str] = []
+    chunks: list[str] = []
     for m in _LINK_RE.finditer(head_html):
         href = unquote(m.group(1).split("#", 1)[0])
         if href.startswith(("http://", "https://", "data:")):
@@ -339,7 +338,7 @@ def _guess_media_type(path: str) -> str:
     return _MEDIA_TYPES.get(ext, "application/octet-stream")
 
 
-def _load_toc(zf, opf, base: str, manifest: dict, chapters: List[Chapter]) -> List[TocEntry]:
+def _load_toc(zf, opf, base: str, manifest: dict, chapters: list[Chapter]) -> list[TocEntry]:
     href_to_index = {}
     for ch in chapters:
         rel = posixpath.relpath(ch.href, base) if base else ch.href
@@ -379,10 +378,10 @@ def _load_toc(zf, opf, base: str, manifest: dict, chapters: List[Chapter]) -> Li
             for i, ch in enumerate(chapters)]
 
 
-def _parse_nav_html(html: str, base_dir: str, href_to_index: dict) -> List[TocEntry]:
+def _parse_nav_html(html: str, base_dir: str, href_to_index: dict) -> list[TocEntry]:
     # Naive parse of <ol><li><a href="...">Title</a>...</li></ol>
     # to avoid pulling in a full HTML parser.
-    entries: List[TocEntry] = []
+    entries: list[TocEntry] = []
     item_re = re.compile(r'<a[^>]+href="([^"#]+)(?:#[^"]*)?"[^>]*>(.*?)</a>', re.IGNORECASE | re.DOTALL)
     for m in item_re.finditer(html):
         href = m.group(1)
@@ -395,8 +394,8 @@ def _parse_nav_html(html: str, base_dir: str, href_to_index: dict) -> List[TocEn
     return entries
 
 
-def _parse_ncx(xml, base_dir: str, href_to_index: dict) -> List[TocEntry]:
-    entries: List[TocEntry] = []
+def _parse_ncx(xml, base_dir: str, href_to_index: dict) -> list[TocEntry]:
+    entries: list[TocEntry] = []
 
     def visit(nav_point) -> TocEntry:
         title_el = nav_point.find("ncx:navLabel/ncx:text", NS)

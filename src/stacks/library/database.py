@@ -4,7 +4,8 @@ from __future__ import annotations
 import os
 import sqlite3
 import threading
-from typing import Any, Iterable, List, Optional
+from collections.abc import Iterable
+from typing import Any
 
 from .models import Bookmark, Highlight, LocalBook, ReadingProgress, ReadingSession
 
@@ -114,7 +115,7 @@ class Database:
             self._conn.commit()
             return cur
 
-    def _query(self, sql: str, params: Iterable = ()) -> List[sqlite3.Row]:
+    def _query(self, sql: str, params: Iterable = ()) -> list[sqlite3.Row]:
         with self._lock:
             cur = self._conn.execute(sql, tuple(params))
             return cur.fetchall()
@@ -160,8 +161,8 @@ class Database:
             ),
         )
 
-    def update_book_paths(self, item_id: str, *, file_path: Optional[str] = None,
-                          cover_path: Optional[str] = None, downloaded: Optional[bool] = None) -> None:
+    def update_book_paths(self, item_id: str, *, file_path: str | None = None,
+                          cover_path: str | None = None, downloaded: bool | None = None) -> None:
         sets, vals = [], []
         if file_path is not None:
             sets.append("file_path = ?"); vals.append(file_path)
@@ -174,10 +175,10 @@ class Database:
         vals.append(item_id)
         self._execute(f"UPDATE books SET {', '.join(sets)} WHERE item_id = ?", vals)
 
-    def all_books(self) -> List[LocalBook]:
+    def all_books(self) -> list[LocalBook]:
         return [self._row_to_book(r) for r in self._query("SELECT * FROM books ORDER BY title")]
 
-    def get_book(self, item_id: str) -> Optional[LocalBook]:
+    def get_book(self, item_id: str) -> LocalBook | None:
         rows = self._query("SELECT * FROM books WHERE item_id = ?", (item_id,))
         return self._row_to_book(rows[0]) if rows else None
 
@@ -225,7 +226,7 @@ class Database:
             (p.overall_percent, p.book_id),
         )
 
-    def load_progress(self, book_id: str) -> Optional[ReadingProgress]:
+    def load_progress(self, book_id: str) -> ReadingProgress | None:
         rows = self._query("SELECT * FROM progress WHERE book_id = ?", (book_id,))
         if not rows:
             return None
@@ -239,7 +240,7 @@ class Database:
             synced=bool(r["synced"]),
         )
 
-    def unsynced_progress(self) -> List[ReadingProgress]:
+    def unsynced_progress(self) -> list[ReadingProgress]:
         rows = self._query("SELECT * FROM progress WHERE synced = 0")
         return [
             ReadingProgress(
@@ -278,21 +279,21 @@ class Database:
     def delete_highlight(self, highlight_id: str) -> None:
         self._execute("DELETE FROM highlights WHERE id = ?", (highlight_id,))
 
-    def highlights_for_book(self, book_id: str) -> List[Highlight]:
+    def highlights_for_book(self, book_id: str) -> list[Highlight]:
         rows = self._query(
             "SELECT * FROM highlights WHERE book_id = ? ORDER BY chapter_index, start_path",
             (book_id,),
         )
         return [self._row_to_highlight(r) for r in rows]
 
-    def highlights_for_chapter(self, book_id: str, chapter_index: int) -> List[Highlight]:
+    def highlights_for_chapter(self, book_id: str, chapter_index: int) -> list[Highlight]:
         rows = self._query(
             "SELECT * FROM highlights WHERE book_id = ? AND chapter_index = ?",
             (book_id, chapter_index),
         )
         return [self._row_to_highlight(r) for r in rows]
 
-    def unsynced_highlights(self) -> List[Highlight]:
+    def unsynced_highlights(self) -> list[Highlight]:
         rows = self._query("SELECT * FROM highlights WHERE synced = 0")
         return [self._row_to_highlight(r) for r in rows]
 
@@ -326,14 +327,14 @@ class Database:
     def delete_bookmark(self, bookmark_id: str) -> None:
         self._execute("DELETE FROM bookmarks WHERE id = ?", (bookmark_id,))
 
-    def bookmarks_for_book(self, book_id: str) -> List[Bookmark]:
+    def bookmarks_for_book(self, book_id: str) -> list[Bookmark]:
         rows = self._query(
             "SELECT * FROM bookmarks WHERE book_id = ? ORDER BY chapter_index, scroll_y",
             (book_id,),
         )
         return [self._row_to_bookmark(r) for r in rows]
 
-    def unsynced_bookmarks(self) -> List[Bookmark]:
+    def unsynced_bookmarks(self) -> list[Bookmark]:
         rows = self._query("SELECT * FROM bookmarks WHERE synced = 0")
         return [self._row_to_bookmark(r) for r in rows]
 
@@ -365,14 +366,14 @@ class Database:
              s.active_seconds, int(s.synced)),
         )
 
-    def sessions_for_book(self, book_id: str) -> List[ReadingSession]:
+    def sessions_for_book(self, book_id: str) -> list[ReadingSession]:
         rows = self._query(
             "SELECT * FROM reading_sessions WHERE book_id = ? ORDER BY started_at",
             (book_id,),
         )
         return [self._row_to_session(r) for r in rows]
 
-    def all_sessions(self) -> List[ReadingSession]:
+    def all_sessions(self) -> list[ReadingSession]:
         rows = self._query("SELECT * FROM reading_sessions ORDER BY started_at")
         return [self._row_to_session(r) for r in rows]
 
@@ -391,7 +392,7 @@ class Database:
         )
         return {r["day_iso"]: float(r["total"] or 0.0) for r in rows}
 
-    def unsynced_sessions(self) -> List[ReadingSession]:
+    def unsynced_sessions(self) -> list[ReadingSession]:
         rows = self._query("SELECT * FROM reading_sessions WHERE synced = 0")
         return [self._row_to_session(r) for r in rows]
 
