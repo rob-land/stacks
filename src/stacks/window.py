@@ -39,6 +39,11 @@ class StacksWindow(Adw.ApplicationWindow):
         self.library_manager.sessions.set_active_predicate(self._reader_is_active)
         self.connect("close-request", self._on_close_request)
 
+        # Session-manager inhibit cookie; 0 = no inhibit held. Released on
+        # close-request and whenever the reader view stops being on top.
+        self._inhibit_cookie: int = 0
+        self.settings.connect("keep-screen-on", self._refresh_idle_inhibit)
+
         self._install_help_overlay()
         self._connect_existing_account_or_login()
 
@@ -63,6 +68,7 @@ class StacksWindow(Adw.ApplicationWindow):
             self._reader_view.connect("back", lambda *_: self.show_library())
         self._reader_view.load_book(book)
         self.main_stack.set_visible_child_name("reader")
+        self._refresh_idle_inhibit()
 
     def show_library(self) -> None:
         log.info("show_library")
@@ -75,6 +81,7 @@ class StacksWindow(Adw.ApplicationWindow):
             self._library_view.connect("book-activated", self._on_book_activated)
         self.main_stack.set_visible_child_name("library")
         self._library_view.refresh()
+        self._refresh_idle_inhibit()
 
     def show_login(self) -> None:
         if self._login_view is None:
@@ -82,6 +89,7 @@ class StacksWindow(Adw.ApplicationWindow):
             self.main_stack.add_named(self._login_view, "login")
             self._login_view.connect("authenticated", self._on_authenticated)
         self.main_stack.set_visible_child_name("login")
+        self._refresh_idle_inhibit()
 
     def sign_out(self) -> None:
         self.library_manager.end_reading_session()
@@ -157,4 +165,30 @@ class StacksWindow(Adw.ApplicationWindow):
         # GTK delivers close-request before the window tears down, giving us a
         # last chance to flush the in-flight reading session to disk.
         self.library_manager.end_reading_session()
+        self._release_idle_inhibit()
         return False  # let GTK proceed with the close
+
+    def _refresh_idle_inhibit(self, *_args) -> None:
+        app = self.get_application()
+        if app is None:
+            return
+        should_inhibit = (
+            self.settings.keep_screen_on
+            and self.main_stack.get_visible_child_name() == "reader"
+        )
+        if should_inhibit and not self._inhibit_cookie:
+            # Returns 0 if the session manager / portal isn't reachable; we'll
+            # just retry the next time this is called, which is harmless.
+            self._inhibit_cookie = app.inhibit(
+                self, Gtk.ApplicationInhibitFlags.IDLE, "Reading"
+            )
+        elif not should_inhibit and self._inhibit_cookie:
+            self._release_idle_inhibit()
+
+    def _release_idle_inhibit(self) -> None:
+        if not self._inhibit_cookie:
+            return
+        app = self.get_application()
+        if app is not None:
+            app.uninhibit(self._inhibit_cookie)
+        self._inhibit_cookie = 0

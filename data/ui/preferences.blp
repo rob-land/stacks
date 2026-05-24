@@ -87,6 +87,11 @@ template $StacksPreferencesWindow: Adw.PreferencesDialog {
         title: _("E-ink display");
         subtitle: _("Disable animations, maximize contrast, and use patterned highlights");
       }
+
+      Adw.SwitchRow keep_screen_on_row {
+        title: _("Keep screen on while reading");
+        subtitle: _("Prevent the screen from blanking when a book is open");
+      }
     }
   }
 

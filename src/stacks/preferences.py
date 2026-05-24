@@ -23,6 +23,7 @@ class StacksPreferencesWindow(Adw.PreferencesDialog):
     page_margin_row: Adw.SpinRow = Gtk.Template.Child()
     dictionary_source_row: Adw.ComboRow = Gtk.Template.Child()
     e_ink_row: Adw.SwitchRow = Gtk.Template.Child()
+    keep_screen_on_row: Adw.SwitchRow = Gtk.Template.Child()
     server_row: Adw.ActionRow = Gtk.Template.Child()
     account_row: Adw.ActionRow = Gtk.Template.Child()
     sign_out_button: Gtk.Button = Gtk.Template.Child()
@@ -53,6 +54,9 @@ class StacksPreferencesWindow(Adw.PreferencesDialog):
 
         self.e_ink_row.set_active(self.settings.e_ink_mode)
         self.e_ink_row.connect("notify::active", self._on_e_ink_changed)
+
+        self.keep_screen_on_row.set_active(self.settings.keep_screen_on)
+        self.keep_screen_on_row.connect("notify::active", self._on_keep_screen_on_changed)
 
         self.server_row.set_subtitle(GLib.markup_escape_text(self.settings.server_url or "—"))
         self.account_row.set_subtitle(GLib.markup_escape_text(self.settings.username or "—"))
@@ -86,6 +90,9 @@ class StacksPreferencesWindow(Adw.PreferencesDialog):
 
     def _on_e_ink_changed(self, row, _spec) -> None:
         self.settings.e_ink_mode = row.get_active()
+
+    def _on_keep_screen_on_changed(self, row, _spec) -> None:
+        self.settings.keep_screen_on = row.get_active()
 
     def _on_sign_out_clicked(self, _btn) -> None:
         app = self.get_root().get_application() if self.get_root() else None

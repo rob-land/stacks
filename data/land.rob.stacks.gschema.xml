@@ -69,5 +69,10 @@
       <summary>Optimize the reader for an e-ink display</summary>
       <description>Disables animations and smooth scrolling, maximizes contrast, and differentiates highlights with patterns instead of colors.</description>
     </key>
+    <key name="keep-screen-on" type="b">
+      <default>true</default>
+      <summary>Keep the screen on while reading</summary>
+      <description>Prevent the session from going idle and blanking the screen while a book is open in the reader.</description>
+    </key>
   </schema>
 </schemalist>

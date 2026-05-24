@@ -82,6 +82,14 @@ class Settings:
     def e_ink_mode(self, value: bool) -> None:
         self.gsettings.set_boolean("e-ink-mode", bool(value))
 
+    @property
+    def keep_screen_on(self) -> bool:
+        return self.gsettings.get_boolean("keep-screen-on")
+
+    @keep_screen_on.setter
+    def keep_screen_on(self, value: bool) -> None:
+        self.gsettings.set_boolean("keep-screen-on", bool(value))
+
     # Server / account
     @property
     def server_url(self) -> str:
