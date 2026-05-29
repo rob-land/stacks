@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 from .jellyfin.client import JellyfinClient
 from .library.manager import LibraryManager
@@ -45,6 +45,14 @@ class StacksWindow(Adw.ApplicationWindow):
         self.settings.connect("keep-screen-on", self._refresh_idle_inhibit)
 
         self._install_help_overlay()
+
+        # Suite-standard window action: any child widget can fire a
+        # toast via widget.activate_action("win.toast", GLib.Variant("s", msg)).
+        toast_action = Gio.SimpleAction.new("toast", GLib.VariantType.new("s"))
+        toast_action.connect("activate",
+            lambda _a, p: self.toast_overlay.add_toast(Adw.Toast.new(p.get_string())))
+        self.add_action(toast_action)
+
         self._connect_existing_account_or_login()
 
     # Public API ----------------------------------------------------------------------
